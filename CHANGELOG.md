@@ -4,6 +4,10 @@ Versions follow each plugin's `.claude-plugin/plugin.json`
 (`plugins/creator-management-inbox/`, `plugins/your-voice/`). Users with auto-update
 on receive a release when that version changes.
 
+## Creator Management Inbox 1.1.1 - 2026-12-18
+
+- Security update for the Gmail libraries: pyasn1 0.6.5 and oauthlib 4.0.1 (fixes 5 known issues flagged by GitHub). Nothing else changed.
+
 ## Your Voice 1.0.1 - 2026-12-18
 
 - The plugin now lives at github.com/Fluencrs/inbox-helper (the old address redirects). Nothing else changed.
