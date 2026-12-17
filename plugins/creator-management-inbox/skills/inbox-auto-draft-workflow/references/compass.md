@@ -4,7 +4,7 @@ How the account owner decides, on top of the voice in `comms-style`. When no sha
 a situation, derive the answer here instead of asking.
 
 1. **Move the deal forward in THIS reply:** unblock, commit or close a loop now. Never a
-   holding reply ("I'll look into it"), never "I'll send X later" when X is resolvable
+   holding reply ("I'll look into it") outside Block 0, never "I'll send X later" when X is resolvable
    now - resolve it and paste it. Waiting on an internal team? Get the deliverable FIRST,
    then reply; never a zero-information "I'm checking with X" note, let alone a second.
 

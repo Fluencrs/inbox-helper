@@ -31,12 +31,36 @@ def _load_created():
         return {}
 
 
-def remember_created(draft_id, thread_id, clean_html=None, run_log="learn"):
+def created_ids(thread_id):
+    return [k for k, v in _load_created().items() if v.get("thread_id") == thread_id]
+
+
+def last_drafted(thread_id):
+    """When this workflow last drafted on the thread (a draft it created, or a run-log
+    line saying 'drafted'), or None."""
+    times = [v.get("ts", 0) for v in _load_created().values() if v.get("thread_id") == thread_id]
+    times += [e.get("ts", 0) for e in read_log(14)
+              if e.get("thread_id") == thread_id and e.get("disposition") == "drafted"]
+    return max(times) if times else None
+
+
+def newest_created(thread_id):
+    mine = [(v.get("ts", 0), k) for k, v in _load_created().items() if v.get("thread_id") == thread_id]
+    return max(mine)[1] if mine else None
+
+
+def seen_when_drafted(thread_id):
+    """How many of the creator's messages the newest draft on this thread answered."""
+    seen = [v.get("seen", 0) for v in _load_created().values() if v.get("thread_id") == thread_id]
+    return max(seen) if seen else 0
+
+
+def remember_created(draft_id, thread_id, clean_html=None, run_log="learn", seen=0):
     """Remember the draft (only these may be deleted) and the CLEANED body it was
     saved with, until `inbox log` takes it: the text in learn mode, only its
     fingerprint in metadata mode, nothing when the run log is off."""
     d = _load_created()
-    rec = {"thread_id": thread_id, "ts": time.time()}
+    rec = {"thread_id": thread_id, "ts": time.time(), "seen": seen}
     if clean_html is not None and run_log != "off":
         rec["fp"] = fingerprint(clean_html)
         if run_log == "learn":
@@ -132,15 +156,28 @@ def read_log(days):
     return out
 
 
+META_DAYS = 90  # metadata (no text) is kept this long, then dropped
+
+
 def purge(keep_days):
-    """Drop draft text older than keep_days; keep the metadata line."""
-    cutoff = time.time() - keep_days * 86400
+    """Drop draft text older than keep_days and everything older than META_DAYS;
+    delete cached connector threads (private mail) older than keep_days."""
+    now = time.time()
+    cutoff, meta_cut = now - keep_days * 86400, now - META_DAYS * 86400
     d = _load_created()
     old = [k for k, v in d.items() if "body" in v and v.get("ts", 0) < cutoff]
     for k in old:
         d[k].pop("body")
-    if old:
+    gone = [k for k, v in d.items() if v.get("ts", now) < meta_cut]
+    for k in gone:
+        d.pop(k)
+    if old or gone:
         paths.write_private(CREATED, json.dumps(d))
+    cache = os.path.join(paths.RUNS, "connector")
+    for fn in os.listdir(cache) if os.path.isdir(cache) else []:
+        p = os.path.join(cache, fn)
+        if os.path.getmtime(p) < cutoff:
+            os.remove(p)
     if not os.path.exists(paths.RUN_LOG):
         return
     lines, changed = [], False
@@ -149,6 +186,9 @@ def purge(keep_days):
             try:
                 e = json.loads(line)
             except ValueError:
+                continue
+            if e.get("ts", 0) < meta_cut:
+                changed = True
                 continue
             if "draft_text" in e and e.get("ts", 0) < cutoff:
                 e.pop("draft_text")
@@ -178,9 +218,8 @@ def rendered_sent(msg):
 
 
 def _strip_quote(text):
-    text = re.split(r"\n\s*On .{5,200}wrote:\s*\n", text or "", maxsplit=1)[0]
-    text = re.split(r"\n-- \n", text, maxsplit=1)[0]
-    return "\n".join(l for l in text.splitlines() if not l.startswith(">"))
+    from .body import strip_quoted
+    return strip_quoted(re.split(r"\n-- \n", text or "", maxsplit=1)[0])
 
 
 # --- creator notes -----------------------------------------------------------

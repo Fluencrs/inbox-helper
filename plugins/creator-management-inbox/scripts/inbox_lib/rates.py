@@ -87,11 +87,12 @@ def _precise(x, floor=0, ceil=None):
     if x < 100:
         r = max(int(round(x)), int(math.ceil(floor)))
         return min(r, int(ceil)) if ceil is not None and ceil >= floor else r
-    step = 10 if x < 5000 else 50
+    # yen, won, rupees: big numbers round to thousands (17万9,950円 reads as a typo)
+    step = 10 if x < 5000 else 50 if x < 100000 else 1000
     r = int(round(x / step) * step)
     if r < floor:
         r = int(math.ceil(floor / step) * step)
-    if r % 50 == 0 and r - step >= max(floor, 1):
+    if step < 1000 and r % 50 == 0 and r - step >= max(floor, 1):
         r -= step
     while ceil is not None and r > ceil and r - step >= floor:
         r -= step

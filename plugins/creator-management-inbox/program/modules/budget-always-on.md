@@ -6,8 +6,8 @@ it never loads together with `budget-campaign-pot` for one thread (`thread_bindi
 rule below; `ambassador` uses the itemized package (a concrete number for every
 deliverable, one headline total) from the first deal, with a review point at a set date.
 
-**Framing.** Long-term and consistent: "we price every first collaboration the same way
-and aim to work together for years". The **consistency counterweight** ("consistent,
+**Framing.** Long-term and consistent: "we want to work together for years, and price
+every deal from your own numbers". The **consistency counterweight** ("consistent,
 always-on pay beats sporadic campaign spikes") closes the niches-not-names play on "other
 brands pay more". Re-booking is continuous: re-book when the numbers support it.
 
@@ -142,7 +142,7 @@ one go.
 
 ## Never (this module)
 
-- Never go below two pieces, or commit to 3+ on a first test (`test-then-scale`).
+- Never go below `MIN_PIECES_FIRST_DEAL` (2 if unset) or above what the brand asked for, or commit to 3+ posts on a first test (`test-then-scale`); UGC packs are priced as asked.
 - Never move toward their anchor after a rejected recalibration - restructure (G.6).
 - Never offer upfront payment except as the G.7 break-glass (dedicated multi-year
   partners, last resort, ⚠️-flagged in any draft).

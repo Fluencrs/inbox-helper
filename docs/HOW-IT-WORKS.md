@@ -35,8 +35,11 @@ flowchart TB
 - **Skills** are instructions Claude follows. They hold the method.
 - **Your profile** holds the facts: your product, offer, terms, rates, voice.
   Skills never invent a fact; an empty field means "leave it out or ask".
-- **The `inbox` command** is the only thing that touches Gmail. It reads mail,
-  creates drafts, and runs the safety checks in code.
+- **The `inbox` command** is the only thing that touches your mailbox (Gmail with your
+  own app, Outlook, IMAP). It reads mail, creates drafts, and runs the safety checks in
+  code. With Claude's Gmail connector, Claude reads with the connector and the `inbox`
+  command still screens every thread (`inbox screen`) and checks every draft (`inbox
+  approve`); the guard only lets an approved draft through.
 - **The guard hook** blocks sending and secret access around Claude.
 
 ## One run, step by step
@@ -162,12 +165,14 @@ plugins/creator-management-inbox/
     comms-style/                 voice engine + a fictional example voice
     voice-builder/               builds your voice.md
     negotiation-playbook/        rates and terms strategy (+ deep references)
-    rate-engine/                 the numbers (simple + advanced warehouse mode)
+    rate-engine/                 the numbers, from your own rate bands
     content-reviewer/            script and video review
     creator-notes/               one note per creator
     company-context/             reads your profile; templates live here
-    inbox-setup/                 guided setup + the Gmail guide
+    inbox-setup/                 guided setup + guides for the connector, Outlook, IMAP and Gmail
   scripts/inbox.py               the inbox command
+  scripts/inbox_lib/             providers (gmail, connector, outlook, imap, demo), safety,
+                                 incoming screening, onboarding, money, rates
   hooks/guard.py                 the send guard
   demo/                          fictional inboxes + profiles: Fernwell (saas, the default)
                                  and Quillmoss (`demo_profile: ecommerce` in settings.md)

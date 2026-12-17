@@ -43,8 +43,6 @@ toward THEIR shape - lead to OURS.
 | `references/value-levers.md` | pushback on the rate; "other brands pay more"; a rate that breaks the formula |
 | `references/voss-deep.md` | live pushback on our number (a second round or more), or a complex multi-party thread |
 | `rate-engine/references/using-the-card.md` | always with a fee: running `inbox rate` and reading its card (the full `rate-engine` only to set up rates, benchmarks, bulk) |
-| `references/defensive-tells.md` | they appear to run negotiation plays on us |
-| `references/call-mode.md` | the creator actually asked for a call |
 | `inbox-auto-draft-workflow/references/shapes/follow-ups.md` | our money offer went quiet |
 
 ## Operating model - three skills run as one
@@ -104,7 +102,7 @@ the user hasn't described. Never promise an outcome in any metric (for `reach` a
 
 | Answer | The sentence you may say | Rules |
 |---|---|---|
-| `budget: per-creator` | "We don't work with set budgets - each collaboration is priced from your own numbers, the same way for everyone." | "We don't work with rates" is never sayable. |
+| `budget: per-creator` | "Each collaboration is priced from your own numbers: your views, the format and the usage." | Never say or imply there is no budget, one rate for everyone, or that every creator is paid the same; never hint at a cap. "We don't work with rates" is never sayable. |
 | `budget: no-cash` | "We don't pay flat fees at the moment - here's what we do offer:" then the active modules' offer. | Never imply a fee could appear; skip the fee ladder. A creator who needs a fee gets a warm, clear decline with the door open. |
 | `success: sales` | "Performance for us means paying customers, not views or likes." | The bar (if `deals.md` allows sharing it): customers needed, `conversion-bar`. Recaps: customers, revenue. |
 | `success: reach` | "We're after reach with the right audience - views and engagement from people who fit." | Bar: expected views. Recaps: views, engagement, audience fit. |
@@ -112,7 +110,7 @@ the user hasn't described. Never promise an outcome in any metric (for `reach` a
 | `success: pipeline` | "What we look at is real conversations - demos booked and leads that fit." | Bar: demos or qualified leads needed. |
 | `pricing: rate-card` | "our range for a [format] is X-Y; where you land depends on [audience fit, views, usage]" | `inbox rate` with fee bands; the Ackerman ladder still runs inside the range. |
 | `pricing: their-quote` | "thanks for the quote - here's how it compares to what we pay for similar work" | `inbox rate --ask`; still counter with a reason, never by splitting the difference. |
-| `deal_shape: test-then-scale` | "For a first collaboration we keep it to two pieces; once we see how it lands, we scale." | A first test is exactly two pieces, never one, never 3+ (one post is too noisy to read); the budget module holds the detail. |
+| `deal_shape: test-then-scale` | "For a first collaboration we keep it small; once we see how it lands, we scale." | Posts on their channel in a first test: at least `MIN_PIECES_FIRST_DEAL` (deals.md; 2 if unset), never more than the brand asked for, never 3+. UGC (content only) is priced as asked. |
 | `deal_shape: one-off` | - | The deliverables come from the campaign brief; the budget module's first-deal rule is optional; never promise "we'll scale from there" unless there's a next campaign. |
 
 ## The core rules
@@ -120,19 +118,18 @@ the user hasn't described. Never promise an outcome in any metric (for `reach` a
 - **The flat fee is the only lever you control - protect it.** Views, audience quality and
   organic reach are the creator's variables; the fee is yours, so keep it DOWN, hardest on
   first-time and not-yet-profitable creators; move scope and uplift, not cash.
-- **Hold the low end.** A contested number defaults to the lower end of what the mechanism
-  supports, bridged with value and scope. A guard against drift, not a push to the p25
-  floor: the anchor lives at median-to-p75, and the fee moving UP is the last resort after
-  every re-scope and value lever. Lean cash, generous value.
+- **Never go back on a written offer.** Its fee is the floor (re-scope at the same total
+  or more); keep every term (a code, a story); add only terms the creator raised. Name their
+  quote first ("about X" when converted), never opening with agreement words (承知いたしました).
+- **Hold the low end.** A contested number defaults to the lower end the mechanism supports,
+  bridged with value and scope; the anchor lives at median-to-p75, a higher fee comes last.
 - **Never spend a lever before they've countered.** A first offer, first budget answer or
   first counter to their number names scope and number (or the mechanism range) and STOPS:
   no sweeteners (a module's lever, the referral cut included, a promo code, the pack's
-  offer), its module loaded or not. Their counter is the leverage and shows which levers
-  you need; front-loading makes the stack their baseline. Levers then enter one at a time;
-  each module states its entry point.
-- **Never counter until they've countered.** One live offer at a time; silence never moves
-  it - a softer offer into silence bids against yourself and teaches that waiting works (a
-  silent thread has its own ladder: `shapes/follow-ups.md`).
+  offer), its module loaded or not. Their counter shows which levers you need; front-loading
+  makes the stack their baseline. Then one lever at a time, at each module's entry point.
+- **Never counter until they've countered.** One live offer; silence never moves it (a softer
+  offer into silence bids against yourself; silent threads: `shapes/follow-ups.md`).
 - **Nothing is free - scope is currency.** Every give is a take. Fee up -> deliverable
   count up (more content, never the same content at a higher price). To hold or lower the
   fee, trade scope the other way (fewer deliverables, a tighter window) or recalibrate;
@@ -154,9 +151,8 @@ the user hasn't described. Never promise an outcome in any metric (for `reach` a
   more?", "rights forever?"): it commits you before you know which concern is priced.
   First "what makes you ask?" (or "seems like there's something specific behind that").
 - **Anchor to logic, not to you.** The number is the output of a mechanism they can see
-  (the pricing module states it), the same for everyone, so it never inflates for the
-  loudest negotiator (unfair to quieter ones); reward comes as structured value. Said out
-  loud, "you're lowballing me" becomes "a consistent, fair system".
+  (the pricing module states it), one method for all - never "same rate for everyone" to
+  a creator. It never inflates for the loudest negotiator; reward comes as structured value.
 - **Transparency is the trust currency.** An ask above the band is named in the first two
   lines, no cushioning ("here's exactly how we got to that number"); creators thank you
   and accept the counter. It generalizes past money.
@@ -241,11 +237,11 @@ Posture is a lever: the decision lives here, the wording in `comms-style`.
 
 ## Scenario routing
 
-**rate-engine verdict -> the play:** `KEEP` (fee <= target) -> G.5 posture, never an
-unprompted raise · `HOLD` (target < fee <= MAX) -> A.1 / G.5, hold with written
-commitments · `CUT to <=$X` -> G.4 full sequence, with the budget module's conversion-bar
-close · `DECLINE-BY-MATH`, or any other no-flat-fee verdict -> C, or the active module's
-fallback · `LEAK - screen first` -> no money email until the manual screen clears.
+**`inbox rate` verdict and their ask -> the play:** `NEGOTIATE` with the ask at or under
+TARGET -> G.5 posture, never an unprompted raise · ask between TARGET and MAX -> A.1 /
+G.5, hold with written commitments · ask above MAX (`x_max` > 1) -> G.4 full sequence,
+with the budget module's conversion-bar close · `DECLINE-BY-MATH` or another no-flat-fee
+verdict -> C, or the active module's fallback.
 
 <!-- rule:above-band -->
 **Their ask -> the play.** `inbox rate --ask` reads the ask against the value-capped OPEN
@@ -253,10 +249,10 @@ fallback · `LEAK - screen first` -> no money email until the manual screen clea
 
 - **In band** (at or under MAX): one offer (`one-move-per-draft`) - hold at OPEN with the
   basis, or flex toward TARGET; never past MAX.
-- **Up to ~1.3x MAX:** A - hold, land at or under MAX.
-- **~1.3-2x MAX:** R - the re-scope counter (`references/plays.md`).
+- **Up to ~1.3x MAX:** A - hold, at or under MAX. **~1.3-2x:** R - re-scope (`plays.md`).
 - **Over 2x MAX, no basis given:** H - the calibration question, no number.
-- **Over 2x MAX with a benchmark basis, or `DECLINE-BY-MATH`:** C - decline by math.
+- **Over 2x MAX with a benchmark basis, or `DECLINE-BY-MATH`:** C - decline by math. An
+  agency rate card is opening theatre: one counter at OPEN (usage priced apart), not a decline.
 
 ## The Voss toolkit, in short
 

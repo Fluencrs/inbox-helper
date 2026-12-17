@@ -24,10 +24,10 @@ Write `none` for anything you don't use. The workflow skips what you don't have.
 
 - `{{EMAIL_PLATFORM}}`: Gmail
 - `{{CRM_PLATFORM}}`: TODO - e.g. HubSpot, Airtable, a Google Sheet, or `none`
-- `{{CHAT_TOOL}}`: TODO - e.g. Slack, or `none`
-- `{{DOCS_TOOL}}`: TODO - e.g. Notion, Google Docs, or `none`
+- `{{CHAT_TOOL}}`: none - e.g. Slack, or `none`
+- `{{DOCS_TOOL}}`: none - e.g. Notion, Google Docs, or `none`
 - `{{CALL_RECORDER}}`: none - where call transcripts live, e.g. Fathom, Zoom, or `none`
-- `{{DATA_AGENT}}`: TODO - where performance numbers come from: a dashboard, a
+- `{{DATA_AGENT}}`: none - where performance numbers come from: a dashboard, a
   spreadsheet, an analyst, or `none`
 - `{{ONBOARDING_FORM_URL}}`: TODO - the form creators fill in after agreeing a deal,
   or `none`

@@ -23,7 +23,7 @@ wasn't typed by hand.
 
 **No voice yet** (`voice.md` still mostly `TODO`)? Write in the neutral default below and
 tell the user once per session: "Drafts sound generic until you build your voice - say
-'build my voice', about 10 minutes." `references/example-voice.md` is a complete fictional
+'build my voice', about 10 minutes." `../../demo/profile/voice.md` is a complete fictional
 profile, the model answer for `voice.md`: never imitate it as the user's voice or borrow
 its name, title or backstory.
 
@@ -67,9 +67,5 @@ connected mailbox and `me.md`, tone from `voice.md`.
 - Close with a simple forward-looking line; the email signature carries the name.
 - No em dashes; a spaced hyphen instead.
 
-## Other channels
-
-Chat: short, line breaks, a decision stated with a recommendation. Internal docs: outcome
-first, then context, then numbered points. LinkedIn or social posts: `voice.md` covers
-them only if the sent-mail sample included posts; otherwise the email register, and say
-the post voice is unverified.
+**Language:** reply in the email's language, with the same voice (length, warmth, emoji).
+Chat and docs: short, outcome first. Posts: the email register unless `voice.md` has posts.

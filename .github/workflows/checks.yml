@@ -7,18 +7,23 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # Official Python images: ubuntu runners no longer ship 3.9, which many Macs still use.
+    container: python:${{ matrix.python }}
     strategy:
+      fail-fast: false
       matrix:
         python: ["3.9", "3.13"]
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Tests
         run: python -m unittest discover -s tests -v
+      - name: Version bumped
+        if: github.event_name == 'pull_request'
+        run: ./scripts/check-version-bump.sh origin/${{ github.base_ref }}
       - name: Leak scan
         run: ./scripts/leak-scan.sh
         env:

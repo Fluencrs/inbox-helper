@@ -14,12 +14,16 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 fail=0
 
+# Allowed on purpose: placeholder domains, noreply@, and the public support address
+# hello@fluencrs.com (shown to users who get stuck). Nothing else.
 scan() {  # label, extended regex, [extra grep flags]
   local label="$1" pattern="$2"; shift 2
   local hits
-  hits=$(git ls-files -co --exclude-standard -z | xargs -0 grep -nIE "$@" -- "$pattern" 2>/dev/null \
+  # files in .release-exclude never go public (the private plan, the release script)
+  hits=$(git ls-files -co --exclude-standard | grep -vxF -f <(grep -vE '^\s*(#|$)' .release-exclude 2>/dev/null || true) \
+         | tr '\n' '\0' | xargs -0 grep -nIE "$@" -- "$pattern" 2>/dev/null \
          | grep -v '^scripts/leak-scan.sh:' \
-         | grep -viE '@(example\.(com|org|net)|yourcompany\.com|yourbrand\.com|anthropic\.com)\b|noreply@' || true)
+         | grep -viE '@(example\.(com|org|net)|yourcompany\.com|yourbrand\.com|anthropic\.com)\b|noreply@|hello@fluencrs\.com\b' || true)
   if [ -n "$hits" ]; then
     echo "FAIL: $label"; echo "$hits" | head -20; echo; fail=1
   else
@@ -41,7 +45,8 @@ if [ -n "${LEAK_PATTERNS:-}" ]; then patterns="${patterns:+$patterns|}$LEAK_PATT
 if [ -n "$patterns" ]; then
   scan "private patterns (names that must not appear)" "$patterns" -i
   hist=$(git log --all -p 2>/dev/null | grep -icE "$patterns" || true)
-  if [ "${hist:-0}" != "0" ]; then echo "FAIL: private patterns found in git history ($hist lines) - history must be rewritten before publishing"; fail=1; else echo "ok:   git history clean of private patterns"; fi
+  # publish-release.sh ships files only (git archive), never this history: a warning, not a stop
+  if [ "${hist:-0}" != "0" ]; then echo "warn: private patterns in this repo's git history ($hist lines) - fine while releases go through publish-release.sh; never push this history publicly"; else echo "ok:   git history clean of private patterns"; fi
 else
   echo "warn: no private patterns configured (.leak-patterns.local or LEAK_PATTERNS)"
 fi

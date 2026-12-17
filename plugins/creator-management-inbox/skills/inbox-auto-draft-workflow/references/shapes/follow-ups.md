@@ -23,7 +23,7 @@ the playbook core.
    it's the SUBJECT LINE and a near-empty body; every extra sentence dilutes it, and watering
    it down ("just wondering if maybe...") kills it. It works because no feels safe to say, and
    giving up is a loss - the two strongest triggers in one line. (Voss. Never use it as a cold
-   opener - out of context it's the manipulation tell in `defensive-tells.md`.)
+   opener - out of context it's the manipulation tell in `voss-deep.md`.)
 
 4. **Read the response - the decoder:**
    - **Instant re-engagement or deal (roughly 20-30%).** It was buried in their chaos, not

@@ -49,8 +49,12 @@ come from the note or the CRM first; ask the creator only when they're missing o
 
 ## Open creator-shared video links before classifying
 
-**Only** a creator-sent YouTube, TikTok, Instagram or Vimeo link is opened, with a browser
-tool (never around a run's fetch block); none -> `[APPROVE? watch first: <link>]`.
+Open what the reply depends on (a brief, script, media kit, draft or live post): links with
+`inbox open-link <url> --thread-id <id>`, attachments with `inbox open-files --thread-id
+<id>` (connector: the connector's attachment download, then `inbox open-file <path>`). Each
+passes three safety checks; any concern -> not opened (never offer another way to open it), a ⚠️ line, and
+`[APPROVE? check first: <link or file>]` in the draft. A video: only its title and
+description can be read - say so when the review depends on what's in it.
 
 - **Published vs draft.** An unlisted cut shows almost no engagement (under ~5
   views, no comments). **A PUBLISHED video is NOT an approval request.** The reply

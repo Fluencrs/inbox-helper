@@ -15,7 +15,7 @@ import re
 import time
 from email.utils import getaddresses
 
-from . import paths
+from . import body as body_mod, paths
 
 DEMO_ADDRESS = "you@yourbrand.example"
 
@@ -25,6 +25,7 @@ class Demo:
 
     def __init__(self, demo_profile=None):
         inbox_dir, self.profile_dir = paths.demo_dirs(demo_profile)
+        self.inbox_dir = inbox_dir
         self.threads = {}
         for fn in sorted(os.listdir(inbox_dir)):
             if fn.endswith(".json"):
@@ -50,6 +51,14 @@ class Demo:
             with open(os.path.join(self.profile_dir, "signature.html"), encoding="utf-8") as f:
                 return f.read().strip()
         except OSError:
+            # this demo's own person, not another demo's (Marcus signed as Sam Rivera)
+            try:
+                me = open(os.path.join(self.profile_dir, "me.md"), encoding="utf-8").read()
+                name = re.search(r"`\{\{OPERATOR_NAME\}\}`:\s*(.+)", me)
+                if name and not name.group(1).startswith("TODO"):
+                    return f'<div style="color:#555"><b>{h_lib.escape(name.group(1).strip())}</b></div>'
+            except OSError:
+                pass
             return ('<div style="color:#555"><b>Sam Rivera</b> | Creator Partnerships Lead, '
                     'Fernwell (fictional)</div>')
 
@@ -81,10 +90,30 @@ class Demo:
             msgs.append({"id": f"{thread_id}-{i}", "labels": m.get("labels", ["INBOX"]),
                          "is_draft": False, "is_sent": "SENT" in m.get("labels", []),
                          "from": m["from"], "to": m.get("to", self.address),
-                         "cc": m.get("cc", ""), "reply_to": "", "date": m.get("date", ""),
-                         "internal_ms": 0, "subject": m.get("subject", t.get("subject", "")),
-                         "body": m["body"], "attachments": m.get("attachments", [])})
+                         "cc": m.get("cc", ""), "reply_to": m.get("reply_to", ""),
+                         "date": m.get("date", ""), "internal_ms": _ms(m.get("date")),
+                         "subject": m.get("subject", t.get("subject", "")),
+                         "body": m["body"], "attachments": m.get("attachments", []),
+                         # like a real inbox: hidden text, list and auto-reply headers
+                         "html": m.get("html", "") if html or m.get("html") else "",
+                         "list_unsubscribe": m.get("list_unsubscribe", ""),
+                         "precedence": m.get("precedence", ""),
+                         "auto_submitted": m.get("auto_submitted", ""),
+                         "x_autoreply": m.get("x_autoreply", "")})
         return {"thread_id": thread_id, "messages": msgs}
+
+    def attachment_files(self, thread_id, dest):
+        """The demo's attachments are real files in demo/inbox-<name>/files/."""
+        saved = []
+        for m in self.threads.get(thread_id, {}).get("messages", []):
+            for name in m.get("attachments", []):
+                src = os.path.join(self.inbox_dir, "files", os.path.basename(name))
+                if os.path.isfile(src):
+                    with open(src, "rb") as f:
+                        p = os.path.join(dest, os.path.basename(name))
+                        paths.write_private(p, f.read(), mode="wb")
+                        saved.append(p)
+        return saved
 
     def drafts(self):
         """Drafts of this demo only: every demo writes into one demo-output folder."""
@@ -99,9 +128,9 @@ class Demo:
 
     def create_draft(self, thread_id, to, cc, subject, body_html, text, attachments,
                      signature_html, quote=True, sender=None):
-        draft_id = f"demo-{thread_id}"
+        draft_id = f"demo-{thread_id}-{int(time.time() * 1000)}"
         rec = {"draft_id": draft_id, "thread_id": thread_id, "from": sender or self.address,
-               "to": to, "cc": cc, "subject": subject, "html": body_html, "text": text,
+               "to": to, "cc": cc, "subject": subject, "html": body_mod.spaced(body_html), "text": text,
                "signature": signature_html or "",
                "attachments":
                [os.path.basename(a) for a in attachments], "created": time.time()}
@@ -113,10 +142,17 @@ class Demo:
                 "preview": os.path.join(paths.DEMO_OUT, "index.html")}
 
     def delete_draft(self, draft_id):
-        tid = draft_id.replace("demo-", "", 1)
-        p = os.path.join(paths.DEMO_OUT, f"{tid}.json")
-        if os.path.exists(p):
-            os.remove(p)
+        """Delete the draft with this id (only if the thread's saved draft IS this one)."""
+        for fn in os.listdir(paths.DEMO_OUT):
+            p = os.path.join(paths.DEMO_OUT, fn)
+            if fn.endswith(".json"):
+                try:
+                    with open(p, encoding="utf-8") as f:
+                        same = json.load(f).get("draft_id") == draft_id
+                except (OSError, ValueError):
+                    same = False
+                if same:
+                    os.remove(p)
         self._render_index()
 
     def _render_index(self):
@@ -152,6 +188,15 @@ class Demo:
                 "<h1>Demo inbox: drafts</h1><p class=meta>Fictional creators. Nothing was sent.</p>"
                 + "".join(cards))
         paths.write_private(os.path.join(paths.DEMO_OUT, "index.html"), page)
+
+
+def _ms(date):
+    """A demo message's date as milliseconds, so "the creator wrote again" works."""
+    from email.utils import parsedate_to_datetime
+    try:
+        return int(parsedate_to_datetime(date).timestamp() * 1000)
+    except (TypeError, ValueError, IndexError):
+        return 0
 
 
 def _safe_preview(html):

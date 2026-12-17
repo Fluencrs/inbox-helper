@@ -1,345 +1,174 @@
 ---
 name: content-reviewer
 description: >
-  Reviews a creator's script, draft or posted video (short-form, long-form, carousel)
-  and returns approve or request-edits with timestamped, copy-paste edit requests. Use
+  Reviews a creator's script, draft video, carousel or live post and returns one
+  decision (approve as-is or request edits) with send-ready, timestamped feedback. Use
   for "review this video", "review the script", "check [creator]'s draft", "is this
   good to go live", and whenever creator content needs review before go-live.
 ---
 
-# Influencer content reviewer
+# Creator content review
 
-> **Depends on:** the user's profile via `company-context` -> `company.md` (product,
-> features, words, offer, audience, brand assets), `deals.md`; and the creator's note
-> (`inbox creator <name>`) for their code and history.
->
-> **Degrades to structural mode with an unfilled profile.** Every gate that is
-> about *structure* - native fit, hook, body shape, CTA presence, captions,
-> audio-visual coherence, format fitness - runs perfectly with zero tokens
-> filled in. The gates that are about *this company* - the logo check, the
-> fact-check of feature names, the promo code and offer, pricing accuracy -
-> cannot. If `company.md` still carries TODO markers, run the
-> structural gates, mark the brand and fact-check gates as "cannot verify -
-> profile unfilled", and say so in the internal block rather than approving
-> around them. Never invent a feature name or an offer to complete a review.
+One review, one decision: **Approve as-is** (optional tips clearly marked) or **Request
+edits** (numbered, timestamped fixes the creator can paste to their editor). Rejection is
+not an outcome; the rare video nothing can save follows the Un-saveable protocol.
 
-## What this skill does
+**Stance:** we are on the creator's side. A video that converts pays them too, so every
+note is about making it work, never about policing it.
 
-Reviews creator content at two stages - (1) script / talking points when shared, and
-(2) the draft or final video - and produces exactly one of two decisions:
+> **Depends on:** `company.md` (product, words, offer, audience, brand assets, never-say
+> list), `deals.md`, the creator's note (`inbox creator <name>`: their code, history),
+> the campaign brief, and the pack's rubric (`inbox program` lists it for Block 2).
+> **Profile unfilled** (`company.md` has TODOs): run the structural gates, mark logo,
+> fact-check, code and pricing as "cannot verify - profile unfilled" in Block B, never
+> approve around them, and never invent a feature or an offer.
 
-- **Approve as-is** (optionally with clearly-marked nice-to-haves)
-- **Request edits** (with specific, timestamped, copy-paste-ready fixes)
+## Two tiers: strict on Must, flexible on everything else
 
-Full rejection is essentially never an outcome. See the Un-saveable protocol for the
-rare case where no edit list can save a video.
+Creators need room to make it their own; variety keeps a program from looking like one
+ad on repeat. Be strict on what's legal and on the brief's non-negotiables, generous on
+the rest.
 
-**Core stance:** we are on the creator's side - a video that converts pays them too.
-Every piece of feedback exists to make the video perform, not to police it.
+**Must (a miss = Request edits):**
+- **Claims:** only what `company.md` allows, approved wording word for word where it
+  says so, nothing on the never-say list, the offer stated correctly.
+- **Disclosure:** clearly an ad, said or shown early (by about 0:07 on short-form unless
+  the brief sets another window), and in the caption at go-live. "Partnered with me to
+  try these" alone is not disclosure: it must read as paid (#ad, "sponsored", "ad").
+- **Brand named and product shown**, so nobody has to ask what it is.
+- **CTA and code** exactly as `company.md` and the creator's note give them.
+- **Logo and don't-show rules:** the current logo only; retired marks are a miss.
+- **Length and format** within the brief, about 10% tolerance unless it says otherwise.
+- **Anything the brief marks as non-negotiable.**
 
-The feedback is always reviewed by the team before it reaches the creator, but write
-the creator-facing block as final, send-ready copy.
+**Flexible (advise, never block):** hook style, angle, order, pacing, setting, editing,
+how closely it follows the approved script, how it compares with the channel. These are
+the gates below: give them as **optional tips** with the why. Allow 10-30% room on any
+suggestion in the brief (a timing, a length, a number of points). Unsure which tier ->
+Flexible.
 
-## Load alongside
+**Evidence or no finding:** every point carries a quote or a timestamp (`0:12`,
+`0:45-1:02`). What you can't check (no transcript, no frames, no caption) goes in Block
+B as `cannot verify`, never as a pass.
 
-- `comms-style` - every creator-facing sentence is written in the operator's voice
-- `company.md` - features, USPs, terminology, pricing and brand assets for
-  fact-checking; verify anything specific on the company's live site
-- For campaign submissions: the actual campaign brief (from the thread, the
-  creator's note, or wherever the user keeps briefs)
-- **The pack's review rubric** (`inbox program` lists it for Block 2): the gates that
-  depend on what the business sells. No pack -> the structural gates only.
+## Workflow
 
-## Inputs the reviewer may receive
+1. **Context.** Creator, handles, platform(s), campaign or evergreen, format, fee tier.
+   Campaign: split the brief's must-haves from its suggestions. One short-form video for
+   Instagram and TikTok is ONE review.
+2. **Channel baseline.** 6-7 recent organic posts (last 3-6 months, same channel, no
+   other brand deals): voiceover or not, talking head or b-roll with text, caption
+   style, hook, pacing, length, setting, music; who the audience is and what they
+   struggle with - that decides which `{{CORE_FEATURES}}` matter here.
+3. **Full pass, timestamped log.** Read the video as below.
+4. **Run the Must tier, then the gates.** Then decide, write both blocks, and raise
+   escalations (`claims-handling`) before drafting anything for the creator.
 
-Any of: video file + transcript; transcript only; unlisted YouTube link; cloud-drive
-link (often shared via `{{EMAIL_PLATFORM}}`); a video-stream link; a script or
-talking-points doc.
+**Script or concept stage:** judge what it plans - structure, hook, claims, honesty, CTA.
+Mark visual checks (captions, logo, sound and picture, length, the post caption) as
+"checked on the video". A great script can still become a weak video.
 
-**Script-stage review:** when only a script/transcript exists, review structure, hook,
-claims, honesty language, and CTA - and explicitly mark all visual gates (captions,
-AV coherence, logo, UI identifiability, production quality) as "pending video review".
-Fixing a script is far cheaper than a reshoot, so script reviews are encouraged - but
-the video review is the decisive one. A creator can nail the script and still deliver
-a bad video.
+## Reading a video
 
-## Review workflow
+- **Transcript first, then frames where it matters:** the hook, every brand mention, the
+  CTA, anything flagged. At least two frames a second over the hook and the end card;
+  one a second misses short cuts.
+- **No transcript:** burned-in captions stand in for what's said. No captions either ->
+  the spoken checks can't run: say so.
+- **Front-camera footage is often mirrored**, so pack text reads backwards: a filming
+  note, not a wrong logo.
+- **Transcripts invent words** ("Thank you for watching" over a silent end card, a brand
+  name nobody said). A line that doesn't match the frames is unreliable.
 
-### Step 1 - Context
-- Identify: creator, handle(s), platform(s) it will be posted on, deal type (campaign
-  vs evergreen), format (short-form / long-form integration / dedicated video /
-  carousel), and fee tier if known.
-- Campaign submissions: pull the linked brief and separate its must-haves from its
-  suggestions before reviewing.
-- One short-form video posted to both Instagram and TikTok = ONE review. Never review
-  the same file twice for the two platforms.
+## The gates (Flexible tier: optional tips, unless they break a Must)
 
-### Step 2 - Channel baseline (the native-fit reference)
-Analyze 6-7 of the creator's most recent ORGANIC videos from the last 3-6 months on
-the channel where this will be posted, explicitly excluding their other brand deals.
-Capture their signature:
-- voiceover vs no voiceover; talking-head vs b-roll + text overlays
-- caption style (burned-in auto-captions vs platform-native)
-- typical hook style, pacing, video length, background/setting, editing style, music
-- who the audience actually is and what their real pain points are - this defines
-  which of `{{CORE_FEATURES}}` are relevant for this video
+The pack rubric adds what depends on what the business sells, gate by gate.
 
-This baseline is what the submission gets compared against. If a pinned partner-context
-note exists for the creator (`inbox creator`), use it as supplementary context; the
-channel analysis remains the primary reference.
+### Gate 1 - Native fit
+Would this audience clock it as an ad in the first seconds? It should match the
+baseline. The classic miss: a creator who never speaks on camera delivers a talking-head
+voiceover. Warning signs: sudden polish, a new setting, different energy, a hard "and
+now for today's sponsor" segue. Disclosure and a native feel don't conflict.
 
-### Step 3 - Full pass with a timestamped log
-Watch/read the entire submission. Log every observation with a timestamp - to the
-second (0:12) or as a range (0:45-1:02). Every point in the final feedback must map
-to a timestamp so the creator or their editor can act without re-hunting the video.
+### Gate 2 - Hook
+- Short-form: the brand said and shown early (Must: the disclosure window). Many viewers
+  never reach the end, and short-form may be reused as ads.
+- It plausibly stops the scroll: this audience's real problem in their words, a striking
+  result first, "I tried X", a challenge. Explaining before showing is a miss.
+- Long-form: at most about a minute before the value starts; a sponsored segment inside
+  a longer video enters naturally, with its own hook line.
 
-### Step 4 - Run the gates
-### Step 5 - Decision + feedback (formats below)
-### Step 6 - Internal flags and escalations (below)
-
----
-
-## The gates - must-haves
-
-The decision is GATED: any single missing must-have = Request edits, with the
-specific fix. The three structural pillars are the intro (pain point or wow), the
-educational body, and the CTA - if any pillar is missing or misaligned with what
-performs, the video cannot be approved as-is.
-
-### Gate 1 - Native fit (the #1 criterion)
-
-The question: would this creator's audience clock it as an ad in the first seconds?
-
-- The submission must match the creator's organic format signature from Step 2.
-  Canonical failure: a creator who never does voiceover (b-roll + text + trending
-  audio) suddenly delivering a talking-head voiceover video. Their audience is
-  trained by every other brand deal on the channel - format shift = ad = scroll.
-- Overproduction is a red flag: unusual polish, a different background or setting,
-  different energy. Anything that "catches as different" makes viewers cautious.
-- Hard ad-signal phrases to flag: "and now it's time for the `{{PRODUCT}}`
-  integration", "on to the sponsor of this video", or any similar hard sponsor
-  transition.
-- Sponsorship disclosure IS required (FTC and platform rules) - but woven in
-  organically. Good pattern: "This video is sponsored, but I want to share this tool
-  because it literally saved me so much time." Disclosure and native feel are not in
-  conflict; the hard sponsor-segue is what kills it.
-- If a creator's natural style is inherently low-converting (rare - vetting should
-  prevent this), push toward the performance structure while keeping everything else
-  as organic to their channel as possible.
-
-### Gate 2 - Hook / intro
-
-- **Short-form: `{{PRODUCT}}` must be mentioned AND shown within the first 5-10
-  seconds.** These videos may be reused as paid ads, and too many viewers never
-  finish - early brand presence is non-negotiable for awareness. Long-form can
-  introduce the product later (see format norms).
-- The hook must plausibly stop the scroll and spark curiosity to keep watching.
-  Check this hard - double, triple, quadruple check. Highest-converting patterns:
-  - **Pain point** in the audience's own real-life language
-  - **Wow effect**: before/after or a striking end result up front
-  - Also valid (open list, not exhaustive): "I tried X", a challenge, a money hook
-    ("This week I made $10,000 with this listing - here's how"), "here's how to...".
-    The bar is scroll-stop + curiosity + relatability, not a fixed template.
-- Check the pain point actually matches THIS creator's community. A random pain
-  point pasted in to name something, or one that misses the audience's real problem,
-  fails the gate.
-- Bad-hook patterns to flag: a 30-40 second short-form intro where the viewer still
-  does not know why they are watching; slow setup; explaining before showing. This
-  is exactly how videos end up with almost no views.
-- Length: short-form hook = punchy, a few seconds. Long-form intro = max ~1 minute
-  before the value starts.
-
-### Gate 3 - Body: what it shows, honestly
-
-What the body must show is the pack's gate (the rubric); with no pack, judge it as a
-clear walk-through of why this product, for this audience, reaching a finished result.
-
-- **Honesty and sincerity (check hard):**
-  - First-person experience language: "I think", "I like", "I find it cool that"
-    beats "your life is about to change" ("you will..." framing is allowed, but
-    own-experience is stronger). Powerful, specific adjectives when describing
-    features and results.
-  - Balanced honesty is GOOD: mentioning a missing feature or an occasional flaw
-    ("the background remover sometimes misses, but most of the time it is perfect")
-    builds trust. Calibration: Devin Okoro always shares his true opinion including
-    gaps, and his audience rewards it. People do not need perfect; they need real.
-  - Scripted-ad tells to flag: reading cadence, generic superlatives with zero
-    personal specifics, claims with no shown proof.
-  - **Fact-check every claim about the product** against `company.md` /
-    current product truth: does the feature exist, is it named correctly, does it
-    work as shown, is the stated USP real, is anything exaggerated. If
-    `company.md` is unfilled, log each claim as "unverified" rather than
-    passing the gate on assumption.
+### Gate 3 - Body: shows, differentiates, sounds honest
+- Judged by someone who has never heard of `{{PRODUCT}}`: the fewest steps that still
+  make sense, ending on a finished result on screen, together with the CTA.
+- Answers "why this, when I already use the obvious alternative?" with something that
+  really sets it apart for this audience (`company.md`'s differentiators).
+- First-person and real ("what I like", even a small flaw) beats superlatives. Ad tells:
+  reading cadence, generic praise, claims with no proof on screen.
+- Fact-check every product statement against `company.md` and the live site.
 
 ### Gate 4 - CTA
+One clear next step, said and shown. A missing or vague CTA is always an edit. At most
+two, far apart, in long videos only. Verify the code and offer are this creator's and
+current (mismatch -> `claims-handling`).
 
-A CTA is valid when the viewer knows EXACTLY what the single next step is. Without a
-CTA people simply scroll on. Measured internally, adding a clear CTA lifts
-viewer-to-visitor conversion by a large double-digit percentage - big enough that a
-missing or vague CTA always gates, and big enough that it is worth re-measuring at
-the new company rather than assuming. Do not quote a conversion figure to a creator.
+### Gate 5 - Captions and sound-off
+Key moments and the CTA work as on-screen text; captions as in the creator's channel.
+Brand name, product names, offer and code spelled exactly.
 
-- **One CTA at a time, never stacked** - stacked CTAs overwhelm people and they do
-  nothing. Maximum two per video, only in longer videos, spread well apart.
-- **The end CTA is the mandatory one:** prompt to go try the product + exactly where
-  to go (the pack's rubric names where, per platform).
-- Optional / suggestive CTAs (welcome, never required):
-  - Mid-video in longer content: "save this for later", "send this to a friend who
-    is also struggling with this" (send-to-a-friend performs especially well)
-- **Verify the code and offer:** the code must be the one attributed to THIS
-  influencer (their note's `promo_code`), and the offer must match the current
-  `{{CREATOR_PROMO_OFFER}}` exactly. Flag any mismatch (`claims-handling`, below).
-- The CTA should be both spoken and on-screen wherever the format allows.
+### Gate 6 - Sound matches picture; obviously us
+What's said matches what's shown, moment to moment. The product is identifiable
+(name said and shown, packaging or logo visible). Never bad-mouth a competitor.
 
-### Gate 5 - Captions and mute-proofing
+### Gate 7 - Brand and compliance
+Logo and don't-show rules (`company.md`, "Brand assets"), in the video and thumbnail;
+look actively for retired logos and link the approved files in the fix. Brand safety:
+nothing political, offensive or on the never-say list. Price mentions fact-checked.
 
-- Roughly half of short-form viewers watch on mute. The video must be fully
-  followable with the sound off - key steps and the CTA as on-screen text, not
-  voice only.
-- **Captions are 100% mandatory** - either burned-in auto-generated dynamic captions
-  or platform-native captions, matching the creator's channel norm (check the Step 2
-  baseline). If the draft has no captions and their channel norm is platform-native,
-  note it and confirm they will enable captions at posting. If their channel shows
-  no captions at all, request auto-captions be added. Where exactly is flexible;
-  that captions exist is not.
-- **Caption accuracy:** `{{COMPANY}}` and `{{PRODUCT}}` spelled correctly; feature
-  names correct; the special offer and promo code exactly right. Flag every
-  discrepancy. Product names with unusual spellings get mis-auto-captioned
-  constantly - check this one every single time.
+**Quality** (alone rarely blocks; several together tip it): music over the voice, rough
+audio, glitches, dead air, cuts mid-step (often the wrong draft: ask), unreadable text,
+the wrong aspect ratio.
 
-### Gate 6 - Audio-visual coherence + "it must be obviously us"
+## Live post (posted, or about to go live)
 
-- What is said or written must match what is shown, moment by moment. Talking about
-  feature A over b-roll of feature B breaks a new viewer's comprehension - the brain
-  registers the contradiction as an error. Every key claim needs its matching
-  on-screen action.
-- **The product must be obviously ours** - recognisable on screen, named and shown; the
-  pack's rubric says what the anchors are.
-- **Other tools in the category appearing in the video** - detect them and judge:
-  - BAD: the whole project is made in another platform with a bolted-on segment for
-    us ("uses it once in a lifetime"). Common with creators whose real workflow lives
-    in a competing tool; flag it.
-  - FINE / GOOD: organic multi-tool workflows (a solopreneur using another tool for
-    one step alongside our product) and native integrations
-    (assets pulled straight from another platform into a project). The judgment: is
-    the product woven into a real workflow, or tacked on?
-- Never bad-mouth competitors. The philosophy: show the product from its best angle
-  and let people decide for themselves. Respectful, accurate comparison is fine -
-  see `{{COMPETITOR_METRICS}}` for what may be cited, and cite only public figures.
+Check the post itself, not the draft: the caption shows #ad (or "ad", "sponsored")
+within the first 125 characters, before "more"; the platform's paid-partnership label is
+on; the code in the caption is spelled exactly; the live video matches the approved one
+(same cut, no reinstated claim). A miss on a live post -> a same-day fix request.
 
-### Gate 7 - Brand, claims, compliance
+## Decision
 
-- **Logo check (very common failure):** only the currently approved logo variants may
-  be used - in both the video AND the thumbnail. Creators reuse whatever logo file
-  they found first, which is frequently a retired version: actively look for
-  outdated marks and flag them. When requesting a swap, link the approved files
-  directly in the feedback so the creator just downloads and swaps.
-  > The approved logo link and any retired versions still circulating go in
-  > `company.md` under "Brand assets" - the retired-version list is what makes this
-  > check fast. Not filled -> mark the logo gate "cannot verify".
-- **Off-limits claims** - flag any; how they're handled is `claims-handling` (below):
-  - overpromising results, income guarantees
-  - "replace your [profession]" or anything that puts people or professions down
-  - anything legally or reputationally uncertain
-  - anything else in the "Never say" list in `company.md`
-- **Brand safety (standard):** nothing political, no drugs or alcohol, no offensive
-  language or content.
-- **Pricing mentions:** if price is mentioned, fact-check it against current pricing
-  (`company.md`) and flag anything stale.
-- Sponsorship disclosure present (see Gate 1 for the organic way to do it).
-
----
-
-## Quality layer (flag; include in the edit list when meaningful)
-
-These usually do not gate alone, but a severe one - or several together - tips the
-decision to Request edits. The bar: the video must be smooth and genuinely pleasant
-to watch and listen to.
-
-- Music drowning the voiceover - ask to tune the music down
-- Rough or bad audio sections; glitches - especially a glitching AI-generated clip
-  left in the edit - ask to regenerate or replace the asset
-- Dead air, long unexplained pauses, abrupt cuts mid-step (often means the wrong
-  draft version was submitted - ask)
-- Screen-recording legibility: UI readable, correct aspect ratio for the platform
-
-## Format and length norms
-
-Minimum and ideal lengths per format are the pack's (its rubric); a length agreed in the
-creator's terms is a contract term, not a preference.
-
-- **Format fitness check (all submissions):** can the chosen format actually deliver
-  the pain point, the education, and the CTA? If not, that is the feedback.
-
-## Campaign vs evergreen
-
-- **Campaign:** review against the specific brief shared with the creator (from the
-  thread, the creator's note, or wherever the user keeps briefs). Brief must-haves are gates; brief suggestions are not. The campaign
-  feature must be genuinely demonstrated on screen.
-- **Evergreen:** the creator chooses the features they believe will resonate most
-  with their community - that freedom is the point and should not be overridden.
-  All structural gates (hook, body, CTA, captions, coherence, brand) and the pack's gates
-  still fully apply.
-
-## Decision logic
-
-- Gated: ANY missing must-have = **Request edits**, with the specific fix.
-- Two outcomes only: **Approve as-is** or **Request edits**. Nice-to-haves may ride
-  along with an approval, clearly marked optional and non-blocking.
-- Weigh fixability when writing the edit list: a caption typo or logo swap is cheap;
-  "restructure the first 20 seconds" is medium; "this needs a full reshoot" is the
-  un-saveable trigger.
+Any Must miss = **Request edits**; Flexible notes never decide alone. Weigh fixability:
+a caption typo or logo swap is cheap, a new first 20 seconds is medium, a reshoot is
+expensive. Campaign: the brief's must-haves are must-haves, its suggestions are not.
+Evergreen: the creator picks what their audience needs; don't override it.
 
 ### Un-saveable protocol
+Only a reshoot would help and another attempt won't be better: on a low-fee deal the
+usual call is to post as-is rather than spend rounds on edits. Recommend that in Block B
+with the honest reasoning, propose a status note for the creator ("no further collabs:
+content quality") for the user to decide, and keep the creator's message warm.
 
-Sometimes no edit list saves a video short of a complete refilm - and the honest
-read is that another attempt will not produce a better one. At the bottom fee tier,
-the usual call is: post it as-is. Hours of edit rounds cost more than the deal is
-worth, to both sides. The threshold is a judgment about relative cost, not a fixed
-number - roughly, when the value of the remaining deliverable is smaller than the
-review time another round would consume. In that case:
+## Output: two blocks
 
-1. Recommend "approve and post" in the internal notes, with the honest reasoning.
-2. Flag internally: propose setting the creator's note to `status: do-not-re-onboard`
-   (and the CRM lead status, if they use one), reason: content quality. No further
-   collabs.
-3. NEVER communicate any of this framing to the creator. The creator-facing message
-   stays warm and simply confirms go-live.
+### Block A - for the creator (send-ready, in the operator's voice via `comms-style`)
+Creators read this on a phone. Three labelled sections, then the next step:
+- **What's working:** specific praise first ("the before/after at 0:03 stops the scroll"),
+  so they know what to repeat.
+- **Must fix to get approved:** numbered, Must tier only, at most 3 (more -> raise it
+  with the user). Timestamp first, then what to change, how, and a one-line why. One
+  item per problem: every claims issue in ONE item listing each line, its time and the
+  allowed wording. Order: claims, disclosure, logo and don't-show, then the rest. Link
+  any asset a fix needs.
+- **Optional tips:** clearly optional.
+- A warm close with one clear next step. Never mention scores, gates or "the AI".
 
-## Feedback output format
-
-Always produce TWO blocks.
-
-### Block A - Creator-facing feedback (operator's voice, via `comms-style`)
-
-1. **Warm open + genuine, SPECIFIC praise first.** Name what we loved AND why -
-   share the behind-the-scenes thinking ("the before/after at 0:03 is exactly the
-   kind of hook that stops the scroll for print-on-demand sellers"). This is not
-   politeness filler: it tells the creator what to repeat in every future video, and
-   creators genuinely appreciate a brand that shares its thinking after a review.
-2. **Bridge with collaborative energy:** "a couple of small things to make it hit
-   even harder before we take it live". Never "your video is bad" energy - always
-   "that's already a great start, what do you think about...".
-3. **Must-fix list, numbered.** Each item: exact timestamp (0:12) or range
-   (0:45-1:02) + precisely what to change + how + a one-line why. Written so the
-   creator can copy-paste the whole list straight to their editor with zero extra
-   research. Do the most of the work on our side.
-4. **If a fix needs assets** (logo, b-roll, screen recordings), link the files in
-   the same message. No-brainer for them: open, download, swap.
-5. **Optional improvements** clearly separated and clearly optional.
-6. **Warm close:** excitement to take it live, one clear next step.
-
-### Block B - Internal notes (never sent)
-
+### Block B - internal (never sent)
 - **Decision:** APPROVE AS-IS / REQUEST EDITS
-- **Gate results:** one line per gate, pass/fail/cannot-verify with the key evidence
-  + timestamp
-- **Fact-check log:** every product claim in the video - verified, flagged, or
-  unverified-because-profile-unfilled
-- **Fixability read:** caption-level / edit-level / reshoot-level
-- **Flags and escalations triggered** (`claims-handling`, below)
-- **Suggested record updates** if any (e.g. the un-saveable protocol status flag).
-  Proposals for the user - nothing is written to a CRM automatically.
+- **Must checks:** pass / fail / cannot verify, each with its evidence
+- **Fact-check log:** every product statement, verified or flagged
+- **Fixability**, **escalations raised**, **suggested record updates** (proposals only;
+  nothing is written to a CRM)
 
 ## Flags and escalations
 
@@ -360,28 +189,10 @@ under ⚠️ for the user (or `{{ESCALATION_CONTACT}}`) before send:
 cosmetic results, financial returns, anything for children) until `{{ESCALATION_CONTACT}}`
 has seen it. Only on a LIVE post: a draft asking to hide or remove it today, ⚠️ same day.
 
-## Calibration examples (grow this library over time)
+## Calibration
 
-- **POSITIVE - candour:** a creator who shares true opinions including what is
-  missing or occasionally buggy ("this one feature sometimes glitches, but most of
-  the time it works perfectly"). Audiences reward real over perfect.
-- **NEGATIVE - native fit:** a creator whose organic content was b-roll + text
-  overlays + trending audio (never any voiceover) delivered a talking-head voiceover
-  video for the collab - the exact format shift her audience already recognizes as
-  "ad" from every other brand deal on her channel.
-- **NEGATIVE - fluency:** an early video from a newly onboarded creator visibly lost
-  in the UI (hunting for tools, wrong paths). Undermines the "intuitive and easy"
-  USP. Fix via specific workflow corrections + an internal onboarding flag - never
-  by telling them they look lost.
-
-## Make it sharper over time (optional profile additions)
-
-1. Approved logo link and retired marks still in circulation -> `company.md`,
-   "Brand assets".
-2. Off-limits claims specific to the product (health, income, results) -> `company.md`,
-   "Never say".
-3. Campaign briefs: where they live, so a review can check campaign must-haves.
-4. Re-measure the CTA effect on your own content before quoting a number; the
-   direction is robust, the size is not portable.
-5. A small example library: 2-3 gold-standard videos and 2-3 instructive misses,
-   linked in `house-rules.md`.
+Keep 2-3 good and 2-3 instructive examples in `house-rules.md` (link + one line why):
+- **Good, candour:** a creator who names a small flaw, and whose audience trusts them more.
+- **Bad, native fit:** a b-roll + text + trending-audio creator switching to a
+  talking-head voiceover for the sponsored post.
+- **Bad, disclosure:** "partnered with me to try these" with no #ad: reads as organic.

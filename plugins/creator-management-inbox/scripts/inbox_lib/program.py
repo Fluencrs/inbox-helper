@@ -111,6 +111,10 @@ def _profile_value(text, token):
 
 
 def _amount(value):
+    from .money import fee_mentions   # "¥480万", "4,800,000 JPY": multipliers count
+    f = fee_mentions(value or "")
+    if f:
+        return f[0]["amount"] * f[0]["n"]
     m = re.match(r"\D{0,4}?(\d[\d,.]*\d|\d)", value or "")
     try:
         return parse_number(m.group(1)) if m else None

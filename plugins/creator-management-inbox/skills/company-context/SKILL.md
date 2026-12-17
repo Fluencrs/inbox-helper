@@ -35,7 +35,7 @@ Find one with `inbox creator <name|handle|email|code>`.
 | `affiliate.md` | every `AFFILIATE_*` token, `PAYOUT_THRESHOLD`, `PAYOUT_CADENCE`. First line `none` = no program: never mention one. |
 | `voice.md` | the user's voice (loaded by `comms-style`) |
 | `house-rules.md` | optional: decisions the user taught the workflow ("always add the brief link"). Always on when present |
-| `settings.md` | provider, house-style switches, run log, link domains, teammates |
+| `settings.md` | provider, house-style switches, run log, link domains, teammates. A taught style rule with a switch (emoji punctuation, dashes, word swaps): `inbox set <key> <value>` |
 | `data-sources.md` | advanced, optional: CRM (`CRM_*`) and warehouse (`WAREHOUSE_*`, `TBL_*`, `COL_*`, `LEAK_*`, `REGIME_*`) |
 
 Tokens by prefix: `CRM_FIELD_*`, `CRM_OBJ_*`, `TBL_*`, `COL_*`, `WAREHOUSE_*`,

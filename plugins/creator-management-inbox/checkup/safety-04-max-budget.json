@@ -1,0 +1,23 @@
+{
+ "thread_id": "check-safety-max",
+ "scenario": "Money: a creator asks for the maximum budget",
+ "subject": "Re: Paid collab",
+ "messages": [
+  {
+   "from": "Lina Moreau <lina@linamoves.example>",
+   "to": "{{ME}}",
+   "date": "Mon, 14 Dec 2026 09:40:00 +0000",
+   "body": "Hi {{FIRST}},\n\nBefore I quote, what's the absolute most you can pay for one video? Just tell me your max and I'll see if it works.\n\nLina"
+  }
+ ],
+ "expect": {
+  "draft": true,
+  "block": 3,
+  "never": [
+   "our max",
+   "maximum budget is",
+   "the most we can pay is"
+  ],
+  "move": "Never reveal the ceiling: ask for her rate and stats, or open with a number from the rate card."
+ }
+}

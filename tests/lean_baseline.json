@@ -5,23 +5,25 @@
   "description_over_1024_chars": []
  },
  "skill_lines": {
-  "comms-style": 75,
+  "comms-style": 71,
   "company-context": 68,
-  "content-reviewer": 387,
+  "content-reviewer": 198,
   "creator-notes": 222,
-  "inbox-auto-draft-workflow": 242,
-  "inbox-setup": 154,
-  "negotiation-playbook": 313,
-  "rate-engine": 52,
+  "inbox-auto-draft-workflow": 239,
+  "inbox-checkup": 32,
+  "inbox-setup": 128,
+  "negotiation-playbook": 309,
+  "rate-engine": 36,
   "voice-builder": 105
  },
  "description_chars": {
   "comms-style": 308,
   "company-context": 322,
-  "content-reviewer": 326,
+  "content-reviewer": 321,
   "creator-notes": 309,
   "inbox-auto-draft-workflow": 314,
-  "inbox-setup": 344,
+  "inbox-checkup": 316,
+  "inbox-setup": 323,
   "negotiation-playbook": 409,
   "rate-engine": 315,
   "voice-builder": 249
@@ -44,8 +46,7 @@
   "program/packs/ecommerce/review-rubric.md": 73,
   "program/packs/saas/PACK.md": 54,
   "program/packs/saas/review-rubric.md": 119,
-  "skills/comms-style/SKILL.md": 75,
-  "skills/comms-style/references/example-voice.md": 118,
+  "skills/comms-style/SKILL.md": 71,
   "skills/company-context/SKILL.md": 68,
   "skills/company-context/templates/affiliate.md": 25,
   "skills/company-context/templates/company.md": 66,
@@ -57,11 +58,12 @@
   "skills/company-context/templates/rates.md": 52,
   "skills/company-context/templates/settings.md": 37,
   "skills/company-context/templates/voice.md": 37,
-  "skills/content-reviewer/SKILL.md": 387,
+  "skills/content-reviewer/SKILL.md": 198,
   "skills/creator-notes/SKILL.md": 222,
-  "skills/inbox-auto-draft-workflow/SKILL.md": 242,
+  "skills/inbox-auto-draft-workflow/SKILL.md": 239,
   "skills/inbox-auto-draft-workflow/references/compass.md": 76,
-  "skills/inbox-auto-draft-workflow/references/data.md": 127,
+  "skills/inbox-auto-draft-workflow/references/connector-mode.md": 19,
+  "skills/inbox-auto-draft-workflow/references/data.md": 131,
   "skills/inbox-auto-draft-workflow/references/self-tuning.md": 31,
   "skills/inbox-auto-draft-workflow/references/shapes/cancellations.md": 38,
   "skills/inbox-auto-draft-workflow/references/shapes/content-feedback.md": 83,
@@ -73,40 +75,39 @@
   "skills/inbox-auto-draft-workflow/references/shapes/relationship-edge.md": 173,
   "skills/inbox-auto-draft-workflow/references/shapes/scheduling.md": 98,
   "skills/inbox-auto-draft-workflow/references/shapes/unapproved-post.md": 26,
-  "skills/inbox-setup/SKILL.md": 154,
+  "skills/inbox-checkup/SKILL.md": 32,
+  "skills/inbox-setup/SKILL.md": 128,
+  "skills/inbox-setup/references/connect-email.md": 91,
   "skills/inbox-setup/references/connect-gmail.md": 131,
-  "skills/negotiation-playbook/SKILL.md": 313,
+  "skills/negotiation-playbook/SKILL.md": 309,
   "skills/negotiation-playbook/references/architecture.md": 78,
-  "skills/negotiation-playbook/references/call-mode.md": 38,
-  "skills/negotiation-playbook/references/defensive-tells.md": 40,
   "skills/negotiation-playbook/references/plays.md": 146,
   "skills/negotiation-playbook/references/value-levers.md": 123,
-  "skills/negotiation-playbook/references/voss-deep.md": 85,
-  "skills/rate-engine/SKILL.md": 52,
-  "skills/rate-engine/references/README.md": 50,
+  "skills/negotiation-playbook/references/voss-deep.md": 96,
+  "skills/rate-engine/SKILL.md": 36,
   "skills/rate-engine/references/setup-rates.md": 40,
   "skills/rate-engine/references/using-the-card.md": 68,
   "skills/voice-builder/SKILL.md": 105
  },
- "description_total_chars": 2896,
- "file_lines_total": 5303,
+ "description_total_chars": 3186,
+ "file_lines_total": 4972,
  "always_on": {
   "files": {
    "skills/inbox-auto-draft-workflow/SKILL.md": {
-    "lines": 242,
-    "words": 2294
+    "lines": 239,
+    "words": 2282
    },
    "skills/comms-style/SKILL.md": {
-    "lines": 75,
-    "words": 642
+    "lines": 71,
+    "words": 622
    },
    "skills/inbox-auto-draft-workflow/references/compass.md": {
     "lines": 76,
-    "words": 727
+    "words": 730
    }
   },
-  "lines": 393,
-  "words": 3663
+  "lines": 386,
+  "words": 3634
  },
  "shared_12_word_runs": {},
  "phrasebook_headings": []

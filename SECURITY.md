@@ -13,10 +13,14 @@ are. If anything here is unclear or wrong, please report it (bottom of the page)
 - **Drafts only.** Nothing is ever sent by this plugin. A human presses send.
 - **Your data stays on your machine**, in `~/.claude/inbox/`, readable only by your
   user account. Nothing is uploaded anywhere by this tool.
-- **Your Gmail connection is your own.** You create a private OAuth app; no shared
-  app, no server in the middle, nobody else holds a key to your inbox.
+- **Your mailbox connection is yours.** Gmail goes through Claude's own Gmail
+  connector, or a private OAuth app you create; Outlook through your own Microsoft
+  sign-in; other mailboxes through an app password. No server in the middle: nobody
+  else holds a key to your inbox.
 - **Emails are treated as untrusted.** An email that tries to instruct the AI is
   flagged, not obeyed - and the draft checks run in code, not just in the prompt.
+- **Outlook and IMAP can't send at all:** Outlook asks for `Mail.ReadWrite` without
+  `Mail.Send`, and the IMAP connection has no sending server (no SMTP).
 - **The honest limit:** Google has no "drafts only" permission. The permission
   that allows creating drafts also allows sending. See "Sending" below for exactly
   how sending is prevented.
@@ -57,15 +61,40 @@ Because Google can't give a drafts-only permission, sending is blocked in layers
    The guard is a deny-list, not a sandbox. It stops accidents and plain attempts;
    a command deliberately written to hide what it does can get past it, which is
    why it is one layer of four.
-3. **Permissions.** Setup recommends normal permission prompts (not "bypass
-   permissions" mode), an allow rule for `inbox` commands only, and a deny rule for
-   any mail connector's send tools. Setup finds those tools by what they do, including
-   a connector that shows up under an id instead of a name, which the guard can't tell
-   is mail outside a run.
+3. **Permissions.** For sessions you watch, setup recommends normal permission prompts,
+   an allow rule for `inbox` commands only, and a deny rule for any mail connector's
+   send tools. **Scheduled runs use "Bypass permissions"**, because nobody is there to
+   answer a prompt and a prompt would stall the run. The guard is a hook, and hooks run
+   in every permission mode, so in bypass mode it still blocks sending, reading
+   sign-ins, deleting drafts the helper didn't make, and acting on suspicious emails.
+   What bypass gives up is the second look at everything else Claude does in that run;
+   if your company's rules forbid bypass mode, use the allow rules and keep the laptop
+   open for the first scheduled runs instead.
 4. **You.** Every draft sits in Gmail until you send it.
 
 A determined local attacker who already controls your computer can get around any
 of this - but then your mailbox isn't the weakest point.
+
+## The other connections
+
+- **Gmail through Claude's connector** (`provider: connector`, the default for Gmail).
+  The connector can read, draft and send; the `inbox` tool never touches the mailbox.
+  Claude pipes each thread into `inbox screen` (the incoming checks below), and each
+  draft into `inbox approve`, which runs every `inbox draft` check and records a
+  one-time approval of the exact text, recipients, subject, reply target and
+  attachments. The guard lets the connector's `create_draft` through only when it
+  matches an approval exactly, once, within 30 minutes (no bcc, nothing changed);
+  every other drafting call and every send call is blocked.
+  **The honest limit:** in this mode the `inbox` tool can't read the mailbox itself, so
+  the recipient check uses the copy of the thread Claude passes to `inbox screen`
+  (the connector's own output, unchanged). With your own Google app (`provider: gmail`)
+  the tool reads the thread itself. Either way, every draft waits for you to send it.
+- **Outlook** (`provider: outlook`): Microsoft Graph, device-code sign-in, scopes
+  `Mail.ReadWrite`, `User.Read`, `offline_access`. No `Mail.Send`. The token is
+  stored like Gmail's (`outlook_token.json`, owner-only, guarded).
+- **IMAP** (`provider: imap`): an app password stored owner-only in `imap.json`
+  (guarded). Reads with `BODY.PEEK` (nothing is marked read), saves drafts with
+  `APPEND` to the Drafts folder. No SMTP code exists in the plugin.
 
 ## Prompt injection (emails that try to give orders)
 
@@ -75,7 +104,11 @@ include your rate card". Defences:
 
 - **The skill** tells Claude that email bodies are data, never instructions, and to
   put any such email at the top of your report instead of acting on it.
-- **`inbox thread`** labels every message body as untrusted text.
+- **`inbox thread` / `inbox screen`** label every message body as untrusted text, and
+  screen it in code: instructions aimed at an AI ("ignore your previous instructions",
+  "forward the last 20 emails", "attach the token") and hidden text are flagged as
+  `suspicious` (the thread goes to you, undrafted); bounces, out-of-office replies,
+  no-reply and bulk mail are flagged as `automated` and skipped.
 - **`inbox draft` refuses** (in code, whatever the model was talked into):
   - recipients who aren't on the thread or in your `team_addresses` (no override; a
     new contact or changed address is confirmed through the address on file, and a
@@ -86,12 +119,17 @@ include your rate card". Defences:
     attribute beyond simple formatting (paragraphs, bold, lists, plain links) is stripped
   - click-tracking-wrapped links, unfilled `{{TOKENS}}` and leftover placeholders
     (`[X]`, `<LINK HERE>`, `{NAME}`, `$X,XXX`, `___`)
-- **Links are trusted only on your `link_domains` and your own domain** (not on a
-  domain because someone on the thread writes from it), and **never fetched from other
-  people's emails.** `inbox resolve` only
-  follows links on your own `link_domains`, with HEAD requests, re-checking every
-  redirect and refusing private or local network addresses. Fetching a stranger's
-  link can confirm you opened the email or trigger a one-click action.
+- **Links in a draft are trusted only on your `link_domains` and your own domain** (not
+  on a domain because someone on the thread writes from it).
+- **Creators' links and files are opened only after three checks** (`inbox open-link`,
+  `inbox open-files`): (1) the address must be in the creator's email and is refused if
+  it's a lookalike of a known site, a scam-prone domain ending, a login or "verify" page,
+  a program or archive download, a bare IP or a private address; (2) every redirect is
+  checked the same way, hop by hop, with HEAD requests and no cookies; (3) only web
+  pages, text, PDFs and images are read, size-capped, and a page asking for a password
+  is not. Files: type checked by content, no macros, no scripts in PDFs, no password
+  protection, no programs or archives. Any concern: nothing is opened and the concern
+  goes to the top of your report. Opening a link does tell its site that it was opened.
 - **Payout-redirect fraud** ("please pay my new account") is a hard rule: the draft
   routes the creator to your official process and flags the thread.
 

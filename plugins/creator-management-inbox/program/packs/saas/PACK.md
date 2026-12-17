@@ -46,9 +46,9 @@ Block 3.
 
 ## The how-we-work block, a worked example
 
-For an always-on, per-creator, sales-measured, views-priced program (the demo's): "We don't
-work with set budgets - we run an always-on program and price every first collaboration the
-same way, so we can work together long-term rather than one-off. Performance for us means
+For an always-on, per-creator, sales-measured, views-priced program (the demo's): "We run an
+always-on program, so we price each collaboration from your own numbers and aim to work
+together long-term rather than one-off. Performance for us means
 paying customers, not views or likes, and after each video we share clicks, signups and
 customers so we can recalibrate together." A campaign program with a fixed pot says
 something different and equally true (`budget-campaign-pot`).
