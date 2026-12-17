@@ -2,7 +2,8 @@
 
 **Your creator inbox, drafted in your voice.** Claude reads your unread partnership
 emails, decides what an experienced influencer marketing manager would do, and
-leaves a ready-to-send draft under each one in Gmail. Rate negotiations, script
+leaves a ready-to-send draft under each one in Gmail, Outlook or any other mailbox.
+Rate negotiations, script
 feedback, go-live instructions, renewals, reschedules, declines. **It never sends
 anything.** You glance, edit if you want, and hit send.
 
@@ -62,16 +63,19 @@ Full walkthrough: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 - **A Mac, Linux, or Windows with WSL**, and Python 3.9+. A Mac has it, but the first
   use may ask to install Apple's free developer tools: click Install and wait a few
   minutes. Claude will help on other systems.
-- **Gmail** (Google Workspace or personal). Outlook is planned for v1.1; Your Voice can
-  already learn from an Outlook connector.
-- About **15 minutes** for the demo, **30-45 minutes** for the full setup.
+- **Your mailbox:** Gmail or Google Workspace (through Claude's Gmail connector),
+  Outlook or Microsoft 365, or iCloud, Yahoo, GMX, WEB.DE, Fastmail, Zoho, Proton and
+  other mailboxes over IMAP.
+- About **45-60 minutes** for the full setup, most of it Claude's work, not yours.
+- **One brand per setup.** One setup is one company and one mailbox. Agencies running
+  several client brands from one inbox aren't supported yet.
 
 ### Step 1 - Install (2 minutes)
 
 In Claude Code, type these two commands:
 
 ```
-/plugin marketplace add hakon-junge/creator-management-inbox-skills
+/plugin marketplace add Fluencrs/inbox-helper
 ```
 
 ```
@@ -87,21 +91,24 @@ auto-update**. Run `/reload-plugins` (or restart Claude Code).
 Paste this into Claude Code:
 
 ```
-Set up my Creator Management Inbox. Start with the demo so I can see the drafts, then
-walk me through connecting Gmail, my profile, my voice and my rates, one step at
-a time. I'm not very technical, so explain each step in plain words.
+Set up my Creator Management Inbox. Start by connecting my inbox and learning from my
+emails, then ask me about anything you couldn't work out, then show me practice drafts
+to check. I'm not very technical, so explain each step in plain words.
 ```
 
 That's it. Claude runs the `inbox-setup` skill and guides you through:
 
 | Stage | Time | What happens |
 |---|---|---|
-| 1. Demo | 15 min | Six fictional emails answered (eight in the e-commerce demo); open the drafts in your browser |
-| 2. Connect Gmail | 15 min | Your own private Google connection ([guide](plugins/creator-management-inbox/skills/inbox-setup/references/connect-gmail.md)) |
-| 3. Program + profile | 15-25 min | How your program runs (always-on or campaigns, budget, what success means, how you set fees), then your company facts from your website |
-| 4. Your voice | 10 min | Built from your sent emails + a short interview |
-| 5. Your rates | 10 min | From your past deals, or a guided interview |
-| 6. First real run | 5 min | Drafts for your 5 newest unread emails, in Gmail |
+| 1. Install | 2 min | A private folder on your computer for your profile and settings |
+| 2. Connect your inbox | 5 min | Gmail through Claude's connector, Outlook with a sign-in code, other mailboxes with an app password ([guide](plugins/creator-management-inbox/skills/inbox-setup/references/connect-email.md)) |
+| 3. Learn from your emails | 10 min | Your voice, your program, your terms and how you price (opening offer, how far you go, where you settle), from your sent mail and your website |
+| 4. The gaps | 5-10 min | Questions only about what it couldn't work out |
+| 5. Practice drafts | 15 min | Six practice emails for your own company, answered in your browser; fix anything in plain words |
+| 6. First real run | 5 min | Drafts for your 5 newest unread emails, in your mailbox |
+| 7. Schedule | 2 min | Twice every weekday, or whenever you like; a missed run starts when you open your laptop |
+
+Want to look around first? Say "show me the demo": fictional emails, nothing connected.
 
 ### Step 3 - Use it
 
@@ -113,8 +120,12 @@ That's it. Claude runs the `inbox-setup` skill and guides you through:
 | `what should I offer Maya? 41k views, US audience, she asked for $2,400` | A rate card and the recommended move |
 | `review this script` + paste | Approve / request edits, feedback in your voice |
 | `add Leo to my creator notes` | Creates his note from your email history |
+| `Maya's draft is too generous: never more than $1,200 for a first collab` | Becomes a rule; affected drafts are redone |
+| `run my inbox every weekday at 9:30 and 15:30` | Puts it on a schedule |
+| `is it working?` / `pause my inbox` | When it last ran and what it did / stop scheduled runs |
 | `build my voice` / `set up my rates` | Improve drafts / numbers any time |
-| `is everything set up?` | Health check with the fix for anything missing |
+| `where am I?` / `is everything set up?` | Setup progress / health check with the fix for anything missing |
+| `check my helper` | A report card: test emails drafted in a sandbox, scored out of 10 for safe, facts, sounds like you and the right move, with up to 3 fixes |
 
 ---
 
@@ -127,9 +138,9 @@ warranty and no guarantee that a draft is correct.
 
 ## Support
 
-Maintained by a small team, best effort. **Supported today:** Gmail on macOS, in
-Claude Code. Linux and Windows (WSL) should work but are less tested; Outlook is
-planned for v1.1. Bugs and setup problems go in [Issues](../../issues/new/choose),
+Maintained by a small team, best effort. **Supported today:** Gmail (connector or your
+own Google app), Outlook and Microsoft 365, and IMAP mailboxes, on macOS, in Claude Code.
+Linux and Windows (WSL) should work but are less tested. Bugs and setup problems go in [Issues](../../issues/new/choose),
 questions in [Discussions](../../discussions). We read everything and prioritise
 what affects the most people; we can't offer one-to-one setup help or response
 times.
@@ -146,23 +157,13 @@ plugin, so updates never touch it, and it's never uploaded anywhere by this tool
   creators/     one note per creator
   attachments/  the only folder drafts may attach files from
   runs/         what was drafted, for learning (text auto-deleted after 14 days)
-  token.json    your Gmail connection (never read by Claude directly)
+  token.json, outlook_token.json, imap.json
+                your mailbox sign-in, if you use one (never read by Claude directly)
 ```
 
 **Please know:** to write a reply, Claude reads the email. That means email content
 is processed by Anthropic's Claude models under your Claude account's terms.
 If your company has an AI policy, check it first. See [SECURITY.md](SECURITY.md).
-
-## Levels
-
-- **Level 1 - Out of the box:** demo, Gmail, your program and profile. Good admin and
-  content replies; money emails ask creators for their stats instead of naming fees.
-- **Level 2 - Sounds like you:** your voice profile. The biggest single jump in
-  draft quality.
-- **Level 3 - Negotiates for you:** your rate bands and creator notes. Money emails
-  name the right number with the right mechanism.
-- **Level 4 - Your whole stack:** CRM and data sources, advanced rate engine on
-  your own warehouse, house rules learned from your edits.
 
 ## Your Voice (a second plugin in this marketplace)
 
@@ -182,16 +183,17 @@ Details: [plugins/your-voice/README.md](plugins/your-voice/README.md).
 
 **Can it send emails by accident?** The tool has no send command, a guard blocks
 mail connectors' send tools (and, during runs, every acting tool), and every draft
-needs you to press send. Google has no
-"drafts only" permission, so we'd rather tell you exactly how this is enforced
-than promise more: [SECURITY.md](SECURITY.md).
+needs you to press send. Outlook and IMAP connections can't send at all (no send
+permission, no sending server). Google has no "drafts only" permission, so for Gmail
+we'd rather tell you exactly how this is enforced than promise more:
+[SECURITY.md](SECURITY.md).
 
-**Does it work with Outlook?** Not yet - Gmail first. Outlook is planned for v1.1
-(same skills, a second connector). Your Voice can already learn your style from an
-Outlook connector. Watch the repo or open a Discussion.
+**Does it work with Outlook?** Yes: Outlook, Microsoft 365, Hotmail and Live, signed in
+with a code. Also iCloud, Yahoo, GMX, WEB.DE, T-Online, Fastmail, Zoho, Proton and other
+IMAP mailboxes, with an app password.
 
 **What does it cost?** The skills are free and MIT-licensed. You need a Claude plan
-that includes Claude Code. Google Cloud for the Gmail connection is free.
+that includes Claude Code. Every connection is free (the optional own Google app too).
 
 **Will it work for my niche?** The playbook is niche-agnostic; your profile, rates
 and voice make it yours. It's written from the brand/partnerships side of the table.
@@ -199,7 +201,7 @@ and voice make it yours. It's written from the brand/partnerships side of the ta
 **How do I update it?** With auto-update on, nothing to do - you'll see "Plugin
 updated, run /reload-plugins". Your profile is never touched by updates.
 
-**How do I remove it?** Say "disconnect my Gmail", then `/plugin uninstall
+**How do I remove it?** Say "disconnect my inbox", then `/plugin uninstall
 creator-management-inbox@creator-management-inbox-skills`, then delete `~/.claude/inbox/` if you
 want your profile gone too.
 
@@ -212,5 +214,5 @@ want your profile gone too.
 - **Ideas and questions:** [Discussions](../../discussions).
 - If this saves you time, a star helps other partnership people find it.
 
-Maintained by [Fluencrs](https://github.com/hakon-junge). See [CONTRIBUTING.md](CONTRIBUTING.md).
+Maintained by [Fluencrs](https://github.com/Fluencrs). See [CONTRIBUTING.md](CONTRIBUTING.md).
 Licensed [MIT](LICENSE).

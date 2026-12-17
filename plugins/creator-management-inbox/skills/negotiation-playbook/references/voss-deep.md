@@ -46,7 +46,7 @@ pushback on our number or a complex multi-party thread (SKILL.md keeps a short s
   external criteria (full play in `value-levers.md`). Let no out a little at a time,
   warning it's coming.
 - **Mirroring** - in email only SOFT mirrors (their word inside a fuller question); bare
-  one-to-three-word mirrors read as sarcasm in writing (fine on calls: `call-mode.md`).
+  one-to-three-word mirrors read as sarcasm in writing.
 - **Ackerman, adapted** - never open at a lowball (it breaks the fairness anchor). The
   rate-engine emits the ladder on every card (OPEN -> two roughly halving steps -> TARGET,
   to the nearest ten, never above TARGET/p75): use its steps; this file governs what
@@ -71,8 +71,7 @@ pushback on our number or a complex multi-party thread (SKILL.md keeps a short s
   before anything lands). Assertives reset fast, so hold lines with them - but respect
   before playfulness. Mapping: hope-forward vision-doc creators = accommodators
   (enthusiasm is connection, not agreement - pin every specific); dashboard-citing
-  creators = analysts; agency managers and top-tier creators = assertives. Deception
-  patterns: `defensive-tells.md`.
+  creators = analysts; agency managers and top-tier creators = assertives.
 - **Black Swans** - every creator cares about something more than the fee (a competitor
   sponsor, a personal project, why a past deal soured); broad calibrated questions surface
   it. Hold the fee, satisfy them elsewhere: the engine of "trade, don't give".
@@ -83,3 +82,15 @@ pushback on our number or a complex multi-party thread (SKILL.md keeps a short s
   explicit labels and audits, and read latency, message length and dropped topics (a
   shrinking reply is a signal). End the email ON the key question, nothing after the ask,
   and let the thread sit once a counter is out (see Cadence).
+
+## When they run the plays on us
+
+Name it internally, never punish it in the reply, never price against it.
+- **"I just want what's fair"** with no criteria behind it moves no number; a cornered
+  creator gets a label ("sounds like something here feels off balance - what would make
+  it feel right?").
+- **Their scarcity** ("only N sponsors this quarter") is not a deadline; a warm no-fault exit
+  doesn't oblige us to chase; "have you given up on..." out of context is a tell.
+- **Never-deal profile:** blames us while claiming harm, or fixates on one clause whatever
+  else moves. Exit gracefully and log why: a fast clean no beats a slow one.
+- **A call they ask for:** fine; write the agreed terms back into email the same day.

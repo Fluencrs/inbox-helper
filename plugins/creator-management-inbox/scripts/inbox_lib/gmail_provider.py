@@ -19,7 +19,7 @@ import re
 from email.message import EmailMessage
 from email.utils import formataddr, getaddresses, parseaddr
 
-from . import paths
+from . import body as body_mod, paths
 
 SCOPES = [
     "https://www.googleapis.com/auth/gmail.readonly",
@@ -69,9 +69,16 @@ class Gmail:
         from google.oauth2.credentials import Credentials
         from googleapiclient.discovery import build
 
-        if not os.path.exists(paths.TOKEN):
+        # Cloud and scheduled runs without a token file: the token JSON in an
+        # environment variable (set in the environment's settings, never in a repo).
+        env_token = os.environ.get("INBOX_GMAIL_TOKEN")
+        if env_token:
+            import json
+            creds = Credentials.from_authorized_user_info(json.loads(env_token), SCOPES)
+        elif not os.path.exists(paths.TOKEN):
             raise AuthError("Gmail is not connected yet. Run: inbox auth")
-        creds = Credentials.from_authorized_user_file(paths.TOKEN, SCOPES)
+        else:
+            creds = Credentials.from_authorized_user_file(paths.TOKEN, SCOPES)
         if not creds.valid:
             if creds.expired and creds.refresh_token:
                 try:
@@ -83,7 +90,8 @@ class Gmail:
                         "If this happens every 7 days, your Google OAuth app is "
                         "still in 'Testing' - see 'Stop the weekly logout' in the "
                         "inbox-setup skill's connect-gmail guide.")
-                paths.write_private(paths.TOKEN, creds.to_json())
+                if not env_token:
+                    paths.write_private(paths.TOKEN, creds.to_json())
             else:
                 raise AuthError("Gmail token is invalid. Run: inbox auth")
         self.svc = build("gmail", "v1", credentials=creds, cache_discovery=False)
@@ -93,14 +101,14 @@ class Gmail:
     # --- identity -------------------------------------------------------
     def whoami(self):
         if not self._me:
-            self._me = self.svc.users().getProfile(userId="me").execute()["emailAddress"]
+            self._me = self.svc.users().getProfile(userId="me").execute(num_retries=3)["emailAddress"]
         return self._me
 
     def send_as(self):
         """Verified send-as addresses (the primary one included)."""
         if self._aliases is None:
             try:
-                got = self.svc.users().settings().sendAs().list(userId="me").execute()
+                got = self.svc.users().settings().sendAs().list(userId="me").execute(num_retries=3)
                 self._aliases = [a for a in got.get("sendAs", [])
                                  if a.get("isPrimary") or a.get("verificationStatus") == "accepted"]
             except Exception:
@@ -131,7 +139,7 @@ class Gmail:
         while len(out) < max_threads:
             resp = self.svc.users().threads().list(
                 userId="me", q=query, maxResults=min(100, max_threads - len(out)),
-                pageToken=page).execute()
+                pageToken=page).execute(num_retries=3)
             for t in resp.get("threads", []):
                 out.append({"thread_id": t["id"], "snippet": t.get("snippet", "")[:120]})
             page = resp.get("nextPageToken")
@@ -141,7 +149,7 @@ class Gmail:
 
     def thread(self, thread_id, html=False):
         """html=True adds each message's HTML part (the zero-edit score reads it)."""
-        t = self.svc.users().threads().get(userId="me", id=thread_id, format="full").execute()
+        t = self.svc.users().threads().get(userId="me", id=thread_id, format="full").execute(num_retries=3)
         msgs = []
         for m in t.get("messages", []):
             p = m.get("payload", {})
@@ -154,6 +162,10 @@ class Gmail:
                 "reply_to": h.get("reply-to", ""), "delivered_to": h.get("delivered-to", ""),
                 "date": h.get("date", ""), "internal_ms": int(m.get("internalDate", 0)),
                 "subject": h.get("subject", ""),
+                "auto_submitted": h.get("auto-submitted", ""),
+                "list_unsubscribe": h.get("list-unsubscribe", ""),
+                "precedence": h.get("precedence", ""),
+                "x_autoreply": h.get("x-autoreply", "") or h.get("x-autorespond", ""),
                 "body": _extract(p, "text/plain") or _html_to_text(_extract(p, "text/html")),
                 "attachments": _attachment_names(p),
             })
@@ -161,11 +173,30 @@ class Gmail:
                 msgs[-1]["html"] = _extract(p, "text/html")
         return {"thread_id": t["id"], "messages": msgs}
 
+    def attachment_files(self, thread_id, dest):
+        """Save every attachment in the thread to dest; returns the paths."""
+        t = self.svc.users().threads().get(userId="me", id=thread_id, format="full").execute(num_retries=3)
+        saved = []
+
+        def walk(msg_id, part):
+            aid = (part.get("body") or {}).get("attachmentId")
+            if part.get("filename") and aid:
+                data = self.svc.users().messages().attachments().get(
+                    userId="me", messageId=msg_id, id=aid).execute(num_retries=3)["data"]
+                p = os.path.join(dest, os.path.basename(part["filename"]) or "file")
+                paths.write_private(p, base64.urlsafe_b64decode(data), mode="wb")
+                saved.append(p)
+            for sp in part.get("parts", []) or []:
+                walk(msg_id, sp)
+        for m in t.get("messages", []):
+            walk(m["id"], m.get("payload", {}))
+        return saved
+
     def drafts(self):
         out, page = [], None
         while True:
             resp = self.svc.users().drafts().list(userId="me", maxResults=100,
-                                                  pageToken=page).execute()
+                                                  pageToken=page).execute(num_retries=3)
             for d in resp.get("drafts", []):
                 out.append({"draft_id": d["id"],
                             "thread_id": d.get("message", {}).get("threadId")})
@@ -178,7 +209,7 @@ class Gmail:
                      signature_html, quote=True, sender=None):
         t = self.svc.users().threads().get(
             userId="me", id=thread_id, format="metadata",
-            metadataHeaders=["Message-ID", "References"]).execute()
+            metadataHeaders=["Message-ID", "References"]).execute(num_retries=3)
         msgs = t.get("messages", [])
         # Reply to the latest NON-draft message. A pre-existing draft must never
         # become the In-Reply-To target, or the new draft is orphaned when that
@@ -188,7 +219,7 @@ class Gmail:
         h = _headers(last.get("payload", {})) if last else {}
         mid, refs = h.get("message-id"), h.get("references", "")
 
-        html = body_html
+        html = body_mod.spaced(body_html)  # explicit gaps: lists never touch the next paragraph
         if signature_html:
             html += ('<br clear="all"><div><br></div>-- <br><div dir="ltr" '
                      'class="gmail_signature" data-smartmail="gmail_signature">'
@@ -218,19 +249,19 @@ class Gmail:
                                    filename=os.path.basename(path))
         raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
         d = self.svc.users().drafts().create(
-            userId="me", body={"message": {"raw": raw, "threadId": thread_id}}).execute()
+            userId="me", body={"message": {"raw": raw, "threadId": thread_id}}).execute(num_retries=3)
         return {"draft_id": d["id"], "thread_id": thread_id,
                 "in_reply_to": bool(mid), "signature": bool(signature_html)}
 
     def delete_draft(self, draft_id):
-        self.svc.users().drafts().delete(userId="me", id=draft_id).execute()
+        self.svc.users().drafts().delete(userId="me", id=draft_id).execute(num_retries=3)
 
     def _quote(self, msg_id):
         """Gmail-style quoted history, so the draft looks hand-composed."""
         try:
             import html as h_lib
             from email.utils import parsedate_to_datetime
-            m = self.svc.users().messages().get(userId="me", id=msg_id, format="full").execute()
+            m = self.svc.users().messages().get(userId="me", id=msg_id, format="full").execute(num_retries=3)
             p = m.get("payload", {})
             h = _headers(p)
             name, addr = parseaddr(h.get("from", ""))
@@ -259,9 +290,17 @@ def _headers(payload):
 
 
 def _extract(payload, want):
-    if payload.get("mimeType") == want:
+    if payload.get("mimeType") == want and not payload.get("filename"):
         data = payload.get("body", {}).get("data", "")
-        return base64.urlsafe_b64decode(data).decode("utf-8", "replace") if data else ""
+        if not data:
+            return ""
+        ctype = _headers(payload).get("content-type", "")
+        cs = re.search(r"charset=\"?([\w.:-]+)", ctype, re.I)
+        raw = base64.urlsafe_b64decode(data)
+        try:
+            return raw.decode(cs.group(1) if cs else "utf-8", "replace")
+        except LookupError:
+            return raw.decode("utf-8", "replace")
     for part in payload.get("parts", []) or []:
         got = _extract(part, want)
         if got:
@@ -279,13 +318,7 @@ def _attachment_names(payload):
 
 
 def _html_to_text(html):
-    if not html:
-        return ""
-    t = re.sub(r"<\s*(script|style)\b.*?</\s*\1\s*>", "", html, flags=re.I | re.S)
-    t = re.sub(r"<br\s*/?>|</p>|</div>", "\n", t, flags=re.I)
-    t = re.sub(r"<[^>]+>", "", t)
-    import html as h_lib
-    return re.sub(r"\n{3,}", "\n\n", h_lib.unescape(t)).strip()
+    return body_mod.to_text(html)  # one HTML-to-text for every provider
 
 
 def _strip_cid(html):
@@ -309,8 +342,14 @@ def pick_from(messages, aliases, primary):
 def participants(thread):
     addrs = set()
     for m in thread["messages"]:
-        for field in ("from", "to", "cc", "reply_to"):
+        for field in ("from", "to", "cc"):
             for _, a in getaddresses([m.get(field, "")]):
                 if a:
                     addrs.add(a.lower())
+        # a Reply-To only counts on the sender's own domain: one elsewhere is the classic
+        # thread hijack (red team, 18 Dec), so it needs the user to add it on purpose
+        senders = {a.lower().rsplit("@", 1)[-1] for _, a in getaddresses([m.get("from", "")]) if a}
+        for _, a in getaddresses([m.get("reply_to", "")]):
+            if a and a.lower().rsplit("@", 1)[-1] in senders:
+                addrs.add(a.lower())
     return addrs

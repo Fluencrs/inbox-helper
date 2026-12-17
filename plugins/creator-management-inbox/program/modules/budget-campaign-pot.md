@@ -20,9 +20,9 @@ offer ("posting between the 3rd and the 14th") so a yes is a yes to the dates to
 
 ## The pot and each creator's share
 
-**The budget sentence** (`monthly-pot` / `campaign-pot`): "We have a set budget for this
-campaign across several creators, so we price everyone the same way within it." **Never
-reveal the pot, its size, what's left of it or other creators' fees.**
+**The budget sentence** (`monthly-pot` / `campaign-pot`), only to explain a counter, never
+a decline: "This campaign has a fixed budget, so here's what we can do for this scope."
+**Never reveal the pot, its size, what's left of it or other creators' fees.**
 
 - **Each creator's share is an internal cap:** `{{CAMPAIGN_BUDGET}}` /
   `{{CREATORS_PER_CAMPAIGN}}`. `inbox rate` applies it (`budget_cap` on the card), so

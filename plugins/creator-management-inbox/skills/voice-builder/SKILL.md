@@ -10,7 +10,7 @@ description: >
 
 **Your Voice installed?** Use its `your-voice-builder` instead and stop: one voice for
 every tool, which `comms-style` reads first. Else the goal is a `voice.md` they send
-unedited; the model answer is `../comms-style/references/example-voice.md` (fictional).
+unedited; the model answer is `../../demo/profile/voice.md` (fictional).
 
 Time budget: about 10 minutes of the user's time. Do the heavy lifting yourself.
 
@@ -18,9 +18,9 @@ Time budget: about 10 minutes of the user's time. Do the heavy lifting yourself.
 
 Run `inbox profile-dir` to find the profile folder, then:
 
-- **Gmail connected** (`provider: gmail`): `inbox sent-samples --max 40`. Their own
-  emails from the last 180 days, quotes stripped. Prefer creator and partner
-  threads; skip internal one-liners and auto-replies.
+- **Mailbox connected** (any provider): `inbox sent-samples --max 40`, their own emails
+  from 180 days, quotes stripped (connector: pipe sent threads into `inbox screen` first).
+  Prefer creator and partner threads; skip internal one-liners and auto-replies.
 - **Demo mode or not connected yet**: ask them to paste 5-10 emails they wrote
   (creator emails if possible - a negotiation, a piece of feedback, a decline,
   a quick reply). Pasted text is enough.

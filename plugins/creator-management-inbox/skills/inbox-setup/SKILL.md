@@ -1,154 +1,128 @@
 ---
 name: inbox-setup
 description: >
-  Guided setup for Creator Management Inbox, for people new to the terminal: the demo
-  first, then Gmail, profile, voice, rates and a first real run. Use for "set up my
-  inbox", "get started", "connect my Gmail", "switch to the e-commerce demo", "help me
-  install Python", "is everything set up?", or when an inbox command reports something
-  missing.
+  Guided setup for non-technical users, in the order the page promises: connect the
+  inbox, learn from their sent mail, ask only the gaps, practice drafts, first run,
+  schedule. Use for "set up my inbox", "connect my email", "learn from my emails",
+  "where am I?", "is it working?", "run it every day", or a missing-setup error.
 ---
 
 # Inbox setup
 
-The user may be non-technical. Your job is to do the work, explain each step in
-one plain sentence, and never leave them staring at an error. Run commands for
-them; only hand over what genuinely needs their hands (clicking in Google Cloud,
-approving the browser consent).
+The user may be non-technical. Do the work, explain each step in one plain sentence,
+never leave them at an error, hand over only what needs their hands (a click, a password).
+Name stages, never number them (the web page has its own numbers). Email only: other
+channels (LinkedIn, DMs) are out of scope - say so in one line.
 
-`inbox` is on PATH once the plugin is installed. If a shell says
-`command not found`, use `"${CLAUDE_PLUGIN_ROOT}/bin/inbox"` instead, and suggest
-`/reload-plugins`.
+`inbox` is on PATH once the plugin is installed; if a shell says `command not found`,
+use `"${CLAUDE_PLUGIN_ROOT}/bin/inbox"` and suggest `/reload-plugins`.
 
-Start every setup conversation with `inbox doctor` and pick up from the first
-`TODO`. Tell them where they are: "You're at stage 2 of 5."
+**How every stage ends:** a ✓ line saying what just happened, then `inbox progress`'s
+`next_say` as **Next, say: "…"**. "Where am I?" -> `inbox progress` (its `summary`,
+e.g. "4 of 7 done; next: practice drafts"). One step at a time: show it, say what they
+should see on screen ("a blue **Enable** button, top left"), wait for "done". A step
+fails twice -> explain it plainly and offer help from hello@fluencrs.com; never loop.
 
-## Stage 1 - Try the demo (about 10 minutes)
+## 1 - Install (2 minutes)
 
-The goal is the "oh, that's good" moment before any account work.
+`inbox setup`: the private folder `~/.claude/inbox/`, templates, libraries (no or old Python
+-> "Installing Python"). The demo (`provider: demo`, fictional, nothing connected) is optional.
 
-1. `inbox setup` - creates the private folder `~/.claude/inbox/` (only their user
-   account can read it), copies the profile templates, installs the Gmail libraries
-   into a private Python environment. Settings start at `provider: demo`.
-   - Python missing or too old -> see "Installing Python" below.
-2. Ask what they sell. An app: "I'll answer six fictional emails as Sam at Fernwell, a
-   made-up app. Nothing is sent." Physical products: set `demo_profile: ecommerce` in
-   settings.md, then say eight emails, as Imogen at Quillmoss, a made-up skincare brand.
-3. Run the `inbox-auto-draft-workflow` skill in full.
-4. Open `~/.claude/inbox/demo-output/index.html` for them (`open <path>` on a Mac).
-   Point out three things: the rate counter used real math and never revealed the
-   walk-away; the script feedback flagged the risky claim; the suspicious email was
-   refused and flagged, not obeyed.
+## 2 - Connect your inbox (5 minutes)
 
-## Stage 2 - Connect Gmail (about 15 minutes)
+Ask: "Which email do you answer creators from: Gmail, Outlook, or something else?" One
+setup = one brand and one mailbox. Agency: say plainly that every unread Inbox email gets
+drafted for that brand, so other clients' mail needs its own mailbox or a mail rule moving
+it out of the Inbox; a "skip brand X" rule goes in `house-rules.md`, never only in chat.
+Then follow that section of `references/connect-email.md`:
 
-Walk them through `references/connect-gmail.md` one step at a time. Show one
-step, wait for "done", then the next. Offer to open each URL in their browser.
+- **Gmail or Google Workspace** -> Claude's Gmail connector (`provider: connector`).
+  One switch, no Google Cloud. Their company blocks connectors -> `connect-gmail.md`.
+- **Outlook, Microsoft 365, Hotmail** -> `provider: outlook`, run `inbox auth` at once.
+- **Anything else** (iCloud, Yahoo, GMX, WEB.DE, T-Online, Fastmail, Zoho, Proton...)
+  -> `provider: imap` with an app password.
 
-- Ask first: work Gmail (Google Workspace) or personal @gmail.com? It changes step 3.
-- After step 4: `inbox import-client ~/Downloads/client_secret_*.json` (if there are
-  several matches, use the newest). Then remind them to delete the Downloads copy.
-- `inbox auth`, then `inbox whoami`. Show them the connected address.
-- Personal Gmail: explain the weekly-logout fix and offer to walk them through
-  publishing the app.
-- Switch the provider: edit `provider: demo` -> `provider: gmail` inside the
-  ```settings block of `~/.claude/inbox/profile/settings.md`.
+A work account that needs approval -> `inbox it-note` to forward. Never read, print or
+copy a token or password file.
 
-Never read, print or copy `token.json` or `client_secret.json`. The guard hook
-blocks it anyway; use `inbox` commands only. To disconnect: `inbox disconnect`.
+## 3 - Learn from their emails (10 minutes, mostly yours)
 
-## Stage 3 - The profile (10-20 minutes)
+Learn first, ask later, in parallel: 1. **Voice** -> the `voice-builder` skill (it reads their sent mail).
+2. **Business** -> ask for the website once; read it and its pricing page; draft
+   `company.md` and the pitch in `program.md`.
+3. **Deals** -> `inbox learn` (connector: first pipe their sent creator threads from the
+   last year into `inbox screen`). From `deals`: how they open, counter and settle. From
+   `terms`: payment, usage rights, exclusivity, tax -> draft `deals.md`, `affiliate.md`.
+   From `creators`: offer a creator note each.
+4. **Rates** -> `rate_rows` are candidates: show them ("You settled at $1,100 for a reel
+   with Maya. Use these?"), then `inbox rate-bands` and the `rate-engine` skill. Never
+   set a money number they haven't confirmed.
 
-Profile files live in `~/.claude/inbox/profile/`. Fill them WITH the user:
+Tell them what you learned in 5 lines, with one example each.
 
-0. **`program.md` first ("set up my program")** - it shapes every money email. Ask in
-   plain words, one at a time, options as choices; several answers -> a comma list, most
-   common first. **First, what they sell:** "physical products online, software or an app
-   people sign up for, or something other businesses buy?" (`ecommerce` / `saas` / `b2b`;
-   none fits -> leave `TODO`, drafts stay neutral). Then:
-   - "All year round, in campaigns with start and end dates, or around seasonal moments?"
-   - "A set budget per month or per campaign, each creator priced on their own, or no
-     cash at all (product or commission only)?"
-   - "The ONE number you judge a creator by: sales, signups, reach, the content itself,
-     or demos and qualified leads?"
-   - "How do you arrive at a fee: their views, a range per format, their quote,
-     commission first, or product only?"
-   - "A small test then grow, a one-off, or a multi-month ambassador deal?"
-   - "Influencers, UGC creators, affiliates, creators through an agency, podcasters,
-     newsletters?"
-   Then the two-sentence pitch, in their words, unpolished (`{{PROGRAM_PITCH}}`). Campaign
-   programs: current campaign, calendar, budget pot (internal only). Run `inbox program`:
-   every answer recognised; tell them in one line the pack and modules it chose.
-1. **`company.md`** - ask for their website, read it (and their pricing page) and
-   draft every field you can. Then ask only about what the site can't tell you:
-   the creator offer, what they gift creators, niches they avoid. Show the result
-   and ask them to correct anything.
-2. **`me.md`** - name, title, who they escalate to, the tools they use. Offer
-   `none` as an answer everywhere; most solo operators have no CRM and that's fine.
-3. **`deals.md`** - payment method and timing, tax (gross or net), usage rights,
-   what a win is, the deal process. These move money: ask, never assume.
-4. **`affiliate.md`** - "Do creators earn commission on sales?" No -> write `none` on
-   the Program line and move on.
-5. **`settings.md`** - add their own domains to `link_domains` (website, tracking
-   links, link shortener) and teammates to `team_addresses`.
+## 4 - Ask only the gaps (5-10 minutes)
 
-Ask in small batches (3-4 questions), with example answers. Fill what they tell
-you; leave `TODO` for what they don't know yet and say drafts will stay silent on
-those points until filled.
+`inbox profile-status`, then ask about what's still `TODO`, 3 at a time, with examples
+and `none` allowed; `program.md` only for what `inbox program` lists as unset. Money and
+terms are confirmed, never assumed; unknown -> `TODO` (drafts stay silent on it).
+`settings.md`: link domains, teammates, `emoji_punctuation` from `inbox learn`'s `style`
+(none: ask "Looks great. 💜 or Looks great 💜?"; the second is `drop`).
 
-Optional: **creator notes**. "Do you already work with some creators? Paste a list
-or a spreadsheet export and I'll create a note for each." One file per creator in
-`~/.claude/inbox/creators/`, following `_example-template.md`.
+## 5 - Practice drafts (15 minutes)
 
-## Stage 4 - Their voice (about 10 minutes)
+`inbox practice` turns on the practice sandbox and prints the spec: write the six emails
+for THEIR company (fictional creators, real products and prices), run the
+`inbox-auto-draft-workflow` skill, open `~/.claude/inbox/demo-output/index.html`. They
+correct in plain words ("too generous for a first collab") -> a rule (the workflow's
+`references/self-tuning.md`), redraft. Happy -> `inbox practice --done` (sandbox off).
 
-Hand over to the `voice-builder` skill. This is the biggest single upgrade in draft
-quality.
+## 6 - First real run
 
-## Stage 5 - Their rates (about 10 minutes, for anyone who negotiates fees)
+Recommend "Safer permissions" below. "Run my inbox, only the 5 most recent unread." Show
+where drafts are (Drafts, threaded under each email; originals stay unread) and how it
+learns: "send what you like, edit what you don't".
 
-Hand over to the `rate-engine` skill ("set up my rates"). Skip it for `pricing:
-commission` or `gifting` programs. `pricing: rate-card` sets fee bands (`unit=fee`)
-instead of CPMs. Without rates, money
-emails still get drafted, but they ask the creator for stats instead of naming a fee.
+## 7 - Put it on a schedule
 
-## Stage 6 - First real run
+"Twice every weekday?" Never a chat timer (`/loop`, a reminder: they die with the chat).
+- **Claude desktop app:** a tool that creates scheduled tasks -> create it yourself; else
+  **Scheduled** in the sidebar -> new task: folder `claude-workspace`, the times, mode
+  **Bypass permissions** ("so it doesn't stop to ask while you're away; it still can't
+  send"), prompt *Run my inbox (scheduled): start with `inbox run start --scheduled`; if
+  it says skipped, stop.* Runs while the app is open (a missed run starts on open, once).
+- **Terminal only:** `inbox schedule-line --times 09:30,15:30 --weekdays`, into `crontab -e`.
+Write the times to `schedule:` only once the task exists; the step counts as done after
+the first scheduled run (`inbox last-run` warns if runs stop). "Pause" -> you run `inbox
+pause`/`resume` (never tell them to type `inbox ...`: it only exists inside Claude).
 
-1. Recommend the permission setup below.
-2. "Run my inbox, but only the 5 most recent unread emails" - the workflow respects
-   a limit the user gives.
-3. Walk them to Gmail's **Drafts** folder: each draft is threaded under the email it
-   answers, and the originals are still unread.
-4. Tell them how it gets better: "Send the ones you like, edit the ones you don't.
-   Next run, I compare what you sent with what I drafted and learn from the edits."
+Finish with `inbox start-here` (open it for them), then the `inbox-checkup` skill.
 
 ## Safer permissions (recommend, and do it with their OK)
 
-- **Don't run inbox sessions in "bypass permissions" mode.** Emails are written by
-  strangers; normal permission prompts are a real safety layer.
-- To avoid a prompt on every `inbox` call, add an allow rule to
-  `~/.claude/settings.json` -> `"permissions": {"allow": ["Bash(inbox:*)"]}`.
-  Show them the change before saving it.
-- A mail connector enabled in Claude (Gmail, Outlook): find its send, reply, forward and
-  trash tools in your own tool list by what they do - in the Claude app the server part
-  is often an id (`mcp__1a2b3c4d__send_message`), which the guard can't tell is mail
-  outside a run. Propose `"deny"` rules for those exact names in the same file.
+- **Scheduled runs: Bypass permissions** (nobody is there to click). **Sessions they
+  watch: normal prompts**, a real extra layer. The guard works in both modes.
+- To avoid a prompt on every `inbox` call, add `"permissions": {"allow": ["Bash(inbox:*)"]}`
+  to `~/.claude/settings.json`. Show them the change before saving it.
+- Any mail connector (Gmail, Outlook): find its send, reply, forward and trash tools in
+  your tool list by what they do - in the Claude app the server part is often an id
+  (`mcp__1a2b3c4d__send_message`), which the guard can't tell is mail outside a run.
+  Propose `"deny"` rules for those exact names. Keep its read tools and `create_draft`:
+  the guard lets `create_draft` through only with an `inbox approve`.
 
 ## Installing Python
 
-Macs: run `python3 --version`. If macOS offers to install developer tools, accept
-and wait. If the version is below 3.9, install the latest from
-<https://www.python.org/downloads/> (the macOS installer, next-next-finish), then
-re-run `inbox setup`. Windows: install from python.org with **Add python.exe to
-PATH** ticked; run commands in Git Bash or WSL.
+Mac: `python3 --version`; accept the developer tools if offered. Below 3.9: install from
+<https://www.python.org/downloads/> and re-run `inbox setup`. Windows: python.org, **Add
+python.exe to PATH** ticked; commands in Git Bash or WSL.
 
 ## When something fails
 
-Read the error, say what it means in one sentence, fix it, re-run. Common ones:
+Read the error, say what it means in one sentence, fix it, re-run.
 
 | Error | Meaning / fix |
 |---|---|
-| `Gmail is not connected yet` | Stage 2 |
-| `expired or revoked` | `inbox auth` (and the weekly-logout fix for personal Gmail) |
-| `Gmail libraries are not installed` | `inbox setup` |
-| `no rates.md` / rates `TODO` | Stage 5, or carry on - money drafts stay in "ask for stats" mode |
-| a draft refused with `errors` | the safety checks caught something; fix the draft text, not the check |
+| `not connected yet`, `expired`, `could not sign in` | stage 2 again for that provider |
+| `my_address` missing | connector mode: set it to the Gmail connector's address |
+| `not screened yet` | connector mode: read the thread with get_thread, pipe it to `inbox screen` |
+| `no rates.md` / rates `TODO` | stage 3, or carry on - money drafts ask for stats |
+| a draft refused with `errors` | the safety checks caught something; fix the draft, not the check |

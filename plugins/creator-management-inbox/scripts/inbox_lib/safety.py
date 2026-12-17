@@ -130,6 +130,10 @@ def _allowlist(h):
             if url:
                 dropped[0] = True
             return "<a>"
+        if name == "ol":  # a numbered list may start at another number
+            st = re.fullmatch(r'start\s*=\s*["\']?(\d{1,3})["\']?', attrs or "")
+            if st:
+                return f'<ol start="{st.group(1)}">'
         if attrs:
             dropped[0] = True
         return f"<{name}>"
@@ -138,7 +142,7 @@ def _allowlist(h):
 
 _TOKEN = re.compile(r"\{\{[^}]*\}\}")
 _BRACKET = re.compile(r"\[([^\[\]\n]{1,60})\]")
-_FILL_IN = re.compile(r"paste before sending|^attach:|create deal first", re.I)
+_FILL_IN = re.compile(r"paste before sending|^attach:|create deal first|^FILL IN\b", re.I)
 # A pending action the human must do before sending (rule done-claims), or an
 # approval for content nobody watched yet (rule unseen-content). Any length, so a
 # long action or a long link can't slip past the 60-character bracket check.
@@ -169,8 +173,18 @@ _WRAPPERS = {
     "l.instagram.com": ("", ("u",)),
     "www.youtube.com": ("/redirect", ("q",)),
     "out.reddit.com": ("", ("url",)),
+    "www.linkedin.com": ("/redir/redirect", ("url",)),
+    "l.messenger.com": ("/l.php", ("u",)),
+    "href.li": ("", ()),
+    "urldefense.proofpoint.com": ("/v2/url", ("u",)),
+    "urldefense.com": ("/v3/", ()),
     "t.co": None,  # opaque, cannot be unwrapped offline
+    "lnkd.in": None,
 }
+# Google's redirect on any country domain: google.de/url?q=..., google.co.uk/url?...
+_GOOGLE = re.compile(r"^(?:www\.)?google\.[a-z]{2,3}(?:\.[a-z]{2})?$")
+# Mail-tool click trackers that hide the address: can't be unwrapped offline.
+_OPAQUE = ("ct.sendgrid.net", "mimecast.com", "hubspotlinks.com", "mailchi.mp")
 
 
 def _host(url):
@@ -184,35 +198,99 @@ def _domain_match(host, domains):
     return any(host == d or host.endswith("." + d) for d in domains)
 
 
+def _rule(host):
+    if host.endswith("safelinks.protection.outlook.com"):
+        return "safelinks.protection.outlook.com"
+    if _GOOGLE.match(host):
+        return "google.com"
+    return host
+
+
 def is_wrapped(url):
     host = _host(url)
-    if host.endswith("safelinks.protection.outlook.com"):
+    try:
+        path = urllib.parse.urlsplit(url).path
+    except ValueError:
+        return False
+    if host.endswith("safelinks.protection.outlook.com") or (
+            _GOOGLE.match(host) and path.startswith("/url")):
+        return True
+    if host.endswith(_OPAQUE) or (host.endswith("list-manage.com") and "/track/click" in url):
         return True
     rule = _WRAPPERS.get(host)
     if host in _WRAPPERS and rule is None:
         return True
     if rule:
-        path = urllib.parse.urlsplit(url).path
         return path.startswith(rule[0]) if rule[0] else True
     return False
 
 
-def unwrap(url):
-    """Return the destination hidden inside a tracking wrapper, or None."""
-    parts = urllib.parse.urlsplit(url)
+def _unwrap_once(url):
+    try:
+        parts = urllib.parse.urlsplit(url)
+    except ValueError:  # a broken URL is never unwrapped: it stays an unknown tracker
+        return None
     host = (parts.hostname or "").lower()
-    key = "safelinks.protection.outlook.com" if host.endswith(
-        "safelinks.protection.outlook.com") else host
+    key = _rule(host)
     rule = _WRAPPERS.get(key)
     if not rule:
         return None
-    q = urllib.parse.parse_qs(parts.query)
-    for name in rule[1]:
-        if q.get(name):
-            target = q[name][0]
-            if target.startswith(("http://", "https://")):
-                return target
-    return None
+    if key == "href.li":  # https://href.li/?https://real.example/page
+        target = parts.query
+    elif key == "urldefense.com":  # Proofpoint v3: /v3/__https://real.example__;...!
+        m = re.search(r"/v3/__(.+?)__;", url)
+        target = m.group(1) if m else ""
+    else:
+        q = urllib.parse.parse_qs(parts.query)
+        target = next((q[n][0] for n in rule[1] if q.get(n)), "")
+        if key == "urldefense.proofpoint.com" and target:  # v2: "-" for "%", "_" for "/"
+            target = urllib.parse.unquote(target.replace("_", "/").replace("-", "%"))
+    return target if target.startswith(("http://", "https://")) else None
+
+
+def unwrap(url):
+    """The real address inside a tracking or safety wrapper (nested ones too), or None."""
+    target, seen = None, 0
+    while seen < 5:
+        nxt = _unwrap_once(target or url)
+        if not nxt:
+            break
+        target, seen = nxt, seen + 1
+    return target
+
+
+def clean_links(h):
+    """Swap every unwrappable redirect (Google, Outlook Safe Links, Facebook, LinkedIn,
+    Proofpoint...) for the real address, in links and in the visible text.
+    Returns (html, number replaced)."""
+    n = 0
+
+    def fix(url_escaped):
+        nonlocal n
+        url = htmllib.unescape(url_escaped)
+        real = unwrap(url) if is_wrapped(url) else None
+        if not real:
+            return url_escaped
+        n += 1
+        return htmllib.escape(real, quote=True)
+
+    h = re.sub(r'(href\s*=\s*["\'])([^"\']+)(["\'])',
+               lambda m: m.group(1) + fix(m.group(2)) + m.group(3), h, flags=re.I)
+    h = _on_text(h, lambda t: _BARE_URL.sub(lambda m: fix(m.group(0)), t))
+    return h, n
+
+
+# An emoji (with skin tone, variation selector and ZWJ sequences) and the "." or ","
+# right before it: "Looks great. 💜" -> "Looks great 💜". "..." and "!" stay.
+# Emoji only: pictographs, the symbols that render as emoji (sun, heart, sparkles,
+# check box...), flags and keycaps - not plain dingbats like a tick mark or an arrow.
+_EMO = (r"[\U0001F300-\U0001FAFF\u2600-\u26FF\u2705\u2728\u274C\u274E\u2753-\u2755"
+        r"\u2757\u2763\u2764\u2795-\u2797\u27B0\u27BF\u2B50\u2B55\u2B1B\u2B1C]")
+EMOJI = (rf"(?:[\U0001F1E6-\U0001F1FF]{{2}}|[0-9#*]\uFE0F?\u20E3|{_EMO}"
+         r"[\U0001F3FB-\U0001F3FF\uFE0F]*(?:\u200D" + _EMO + r"\uFE0F?)*)")
+# Only after a word ("great. 💜"), never a date or abbreviation ("12.12. 🎄", "3 p.m. 😀");
+# &nbsp; and other invisible spaces count as spaces.
+_PUNCT_BEFORE_EMOJI = re.compile(r"(?<=[^\W\d_]{2})[.,]((?:\s|&nbsp;|\u00a0|\u202f)*" + EMOJI + ")")
 
 
 def _on_text(h, fn):
@@ -273,6 +351,14 @@ def scrub(body_html, settings, known_domains=(), cards=(), limit=False):
             h = _on_text(h, lambda t: re.sub(r"\s*(—|–|&mdash;|&ndash;)\s*", " - ", t))
             f["fixed"].append(f"replaced {n} em/en dash(es) with a hyphen")
 
+    if settings.get("emoji_punctuation", "keep") == "drop":
+        new = _on_text(h, lambda t: _PUNCT_BEFORE_EMOJI.sub(
+            lambda m: " " + re.sub(r"^(?:\s|&nbsp;|\u00a0|\u202f)+", "", m.group(1)), t))
+        if new != h:
+            h = new
+            f["fixed"].append("removed the full stop or comma before an emoji "
+                              "(emoji_punctuation: drop)")
+
     for word, repl in sorted(banned_words(settings).items(), key=lambda kv: -len(kv[0])):
         new = _on_text(h, lambda t, w=word, r=repl: _replace_word(t, w, r))
         if new != h:
@@ -307,22 +393,60 @@ def scrub(body_html, settings, known_domains=(), cards=(), limit=False):
     f["errors"].extend(m["errors"])
     f["warnings"].extend(m["warnings"])
 
+    if settings.get("ai_phrases", "warn") == "warn":
+        f["warnings"].extend(ai_tells(visible))
+
     if settings.get("exclamation_marks") == "avoid" and "!" in visible:
         f["warnings"].append("draft contains '!' but your settings say avoid")
 
+    h, n = clean_links(h)
+    if n:
+        f["fixed"].append(f"replaced {n} redirect link(s) (Google, Outlook Safe Links...) "
+                          "with the real address")
+        visible = htmllib.unescape(re.sub(r"<[^>]+>", " ", h))
     allowed = set(as_list(settings.get("link_domains"))) | {d.lower() for d in known_domains}
-    urls = set(_HREF.findall(h)) | set(_BARE_URL.findall(visible))
+    urls = {htmllib.unescape(u) for u in _HREF.findall(h)} | set(_BARE_URL.findall(visible))
     for u in sorted(urls):
         if u.startswith("mailto:"):
             continue
         host = _host(u)
         if is_wrapped(u):
-            f["errors"].append(f"tracking-wrapped link {u[:80]} - run `inbox unwrap` "
-                               "and use the real URL")
+            f["errors"].append(f"tracking link {u[:80]} hides its real address - use the "
+                               "real link (from the creator's note, your link_domains or "
+                               "the original page), never a click tracker")
         elif host and not _domain_match(host, allowed):
             f["warnings"].append(f"link to {host} is not on your link_domains or your own "
                                  "domain - make sure you meant it")
     return h, f
+
+
+# Phrases that make an email read as machine-written (from the copywriting lint).
+# Warnings, never errors: the user's own voice wins (`ai_phrases: off`).
+_AI_TELLS = [(re.compile(p, re.I), label) for p, label in (
+    (r"\b(it'?s|this is|that'?s)\s+not\b[^.!?\n]{0,60}[.,;:-]+\s*(it'?s|this is)\b",
+     "\"it's not X, it's Y\""),
+    (r"\bnot just\b[^.!?\n]{0,60}\bbut\b", "\"not just X, but Y\""),
+    (r"\b(here'?s the thing|the truth is|let that sink in)\b", "signposted reveal"),
+    (r"\b(i hope this (e-?mail|message) finds you well|i hope you'?re doing well)\b",
+     "stock opener"),
+    (r"\b(don'?t hesitate to|please feel free to|i'?d be (more than )?happy to assist)\b",
+     "stock phrase"),
+    (r"\b(delve|tapestry|testament|pivotal|seamless(ly)?|elevate|unlock|empower|"
+     r"game-?changer|synergy|leverage)\b", "AI vocabulary"),
+    (r"\b(as an ai|as a language model|here'?s a (polished|revised) version)\b",
+     "chat residue"),
+)]
+
+
+def ai_tells(text):
+    """Warnings for phrases that make a draft read as written by AI."""
+    out = []
+    for rx, label in _AI_TELLS:
+        m = rx.search(text or "")
+        if m:
+            out.append(f"sounds machine-written ({label}): \"{m.group(0)}\" - say it "
+                       "the way you would")
+    return out
 
 
 def addresses(value):

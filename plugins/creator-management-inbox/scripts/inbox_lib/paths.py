@@ -22,6 +22,14 @@ RUNS = os.path.join(HOME, "runs")
 RUN_LOG = os.path.join(RUNS, "runs.jsonl")
 RUN_MARKER = os.path.join(HOME, ".run-active")
 DEMO_OUT = os.path.join(HOME, "demo-output")
+# Practice drafts: six emails Claude writes for the user's own company, answered
+# with their REAL profile, shown in the demo viewer. Nothing touches a mailbox.
+PRACTICE_INBOX = os.path.join(HOME, "practice", "inbox")
+CHECKUP_INBOX = os.path.join(HOME, "checkup", "inbox")
+# While this file exists, every `inbox` command runs in the sandbox it names
+# ("practice" or "checkup"): fictional emails, the user's real profile, drafts in the
+# browser viewer. The real settings are never edited, so nothing has to be put back.
+SANDBOX = os.path.join(HOME, "sandbox")
 SETTINGS = os.path.join(PROFILE, "settings.md")
 SIGNATURE = os.path.join(PROFILE, "signature.html")
 
@@ -37,6 +45,9 @@ def demo_names():
     """The demos that ship: `saas` (demo/inbox + demo/profile) and every
     demo/inbox-<name> that has a matching demo/profile-<name>."""
     names = {"saas"}
+    for name, folder in (("practice", PRACTICE_INBOX), ("checkup", CHECKUP_INBOX)):
+        if os.path.isdir(folder):
+            names.add(name)
     if os.path.isdir(DEMO_ROOT):
         for fn in os.listdir(DEMO_ROOT):
             if fn.startswith("inbox-") and os.path.isdir(
@@ -55,6 +66,10 @@ def demo_dirs(name=None):
                          + " or ".join(demo_names()) + ")")
     if name == "saas":
         return DEMO_INBOX, os.path.join(DEMO_ROOT, "profile")
+    if name == "practice":
+        return PRACTICE_INBOX, PROFILE
+    if name == "checkup":
+        return CHECKUP_INBOX, PROFILE
     return (os.path.join(DEMO_ROOT, "inbox-" + name),
             os.path.join(DEMO_ROOT, "profile-" + name))
 

@@ -21,7 +21,7 @@ LinkedIn posts, docs.
 Claude Code or Cowork:
 
 ```
-/plugin marketplace add hakon-junge/creator-management-inbox-skills
+/plugin marketplace add Fluencrs/inbox-helper
 ```
 
 ```

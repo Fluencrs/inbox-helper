@@ -3,7 +3,7 @@
 > How you write, so drafts sound like you and not like an assistant.
 > Don't fill this in by hand. Say **"build my voice"** and Claude will read your
 > recent sent emails, interview you for 5 minutes and write it for you.
-> The example at `comms-style/references/example-voice.md` shows a finished profile.
+> The example at the demo's `demo/profile/voice.md` shows a finished profile.
 
 ## Core voice
 

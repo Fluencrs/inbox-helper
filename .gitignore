@@ -25,3 +25,6 @@ runs.jsonl
 
 # Private leak-scan patterns (names that must never appear in this repo)
 .leak-patterns.local
+
+# Release eval results (local paths, model output)
+evals/results/
