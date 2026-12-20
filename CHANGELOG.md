@@ -4,6 +4,10 @@ Versions follow each plugin's `.claude-plugin/plugin.json`
 (`plugins/creator-management-inbox/`, `plugins/your-voice/`). Users with auto-update
 on receive a release when that version changes.
 
+## Creator Management Inbox 1.1.2 - 2026-12-20
+
+- A plugin icon (the Fluencrs F with an envelope), shown in plugin directories. Nothing else changed.
+
 ## Creator Management Inbox 1.1.1 - 2026-12-18
 
 - Security update for the Gmail libraries: pyasn1 0.6.5 and oauthlib 4.0.1 (fixes 5 known issues flagged by GitHub). Nothing else changed.
