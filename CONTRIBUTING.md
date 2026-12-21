@@ -7,8 +7,8 @@ that's where you come in. Everyone taking part follows the
 
 ## Support scope
 
-Best effort from a small team. Supported today: Gmail on macOS in Claude Code.
-Linux and Windows (WSL) are less tested; Outlook is planned. No one-to-one setup
+Best effort from a small team. Supported today: Gmail, Outlook and IMAP mailboxes
+on macOS in Claude Code. Linux and Windows (WSL) are less tested. No one-to-one setup
 help or guaranteed response times - the most widely felt problems get fixed first.
 
 ## Ways to help
