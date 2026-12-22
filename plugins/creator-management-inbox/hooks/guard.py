@@ -83,6 +83,16 @@ ENV_DUMP = re.compile(r"\bprintenv\b|(?:^|[;&|(`]\s*)(?:env|set|export\s+-p|"
 SECRET_WORDS = re.compile(r"\btok|client_secret|secret|refresh|imap\.json|approval\.key", re.I)
 COPY_ALL = re.compile(r"\b(cp|rsync|scp|tar|zip|7z|ditto|rclone)\b|\b(grep|rg|ag|egrep)\b"
                       r"[^|;&]*\s-\w*[rR]|\bfind\b[^|;&]*-exec|\bcat\b[^|;&]*\*")
+# A copy whose source isn't in its own text: a variable, $(...), xargs, a file list, a
+# script's input, or a copy command kept in a variable or alias for later.
+UNREADABLE = re.compile(r"\$(?!\{?(?:HOME|INBOX_HOME)\b)(?=[\w{(@*])|`|\bxargs\b|--files-from"
+                        r"|\btar\b[^|;&]*\s-?\w*T\b|\s-@|\b(environ|getenv|argv|stdin)\b"
+                        r"|=[\"']?(?:[\w./]*/)?(cp|rsync|scp|tar|zip|7z|ditto|rclone)(?![\w./-])")
+SINGLE_QUOTED = re.compile(r"'[^']*'")
+ANSI_QUOTED = re.compile(r"'(?:\\.|[^'\\])*'", re.S)
+HEREDOC = re.compile(r"<<(-?)[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([^\s;|&<>()'\"]+))")
+CD_FIRST = re.compile(r"[\s({]*(?:(?:do|then|else|builtin|command)\s+)*(?:cd|pushd)\b"
+                      r"(?:\s+-[A-Za-z-]+)*(?:\s+([^\s;|&<>()]+))?")
 DELETE = re.compile(r"\b(rm|unlink|rmdir|shred|srm|mv|truncate|trash|touch|del)\b|-delete\b"
                     r"|\.unlink\(|os\.remove|shutil\.(rmtree|move)|Remove-Item", re.I)
 RUN_CMD = re.compile(r"^\s*(?:\S*/)?inbox\s+run\s+(?:start(?:\s+--scheduled)?|end)\s*$")
@@ -223,13 +233,112 @@ def paths_in(text, cwd=None):
     return out, flat
 
 
-def secret_text(text, cwd=None, words=True):
+def shell_parts(cmd):
+    """[header, heredoc bodies] for each part of a command, split at newlines, ;, &&
+    and || outside quotes. A pipeline stays whole, and a heredoc body stays with the
+    command that reads it. Quoting it can't follow gives one part: the whole text."""
+    whole = [[cmd, ""]]
+    parts, stack, pending, i = [["", ""]], [], [], 0   # stack: open '"' and '('
+    while i < len(cmd):
+        c, top, step = cmd[i], stack[-1] if stack else "", 1
+        if c == "\\":
+            step = 2
+        elif top == '"':
+            if c == '"':
+                stack.pop()
+            elif cmd.startswith("$(", i):
+                stack.append("(")
+                step = 2
+        elif c == "'":
+            m = (ANSI_QUOTED if cmd[i - 1:i] == "$" else SINGLE_QUOTED).match(cmd, i)
+            if not m:
+                return whole
+            step = len(m.group())
+        elif c in '"(':
+            stack.append(c)
+        elif c == ")":
+            if top == "(":
+                stack.pop()
+        elif c == "#" and (i == 0 or cmd[i - 1] in " \t\n;|&("):
+            end = cmd.find("\n", i)
+            step = (end if end >= 0 else len(cmd)) - i
+        elif cmd.startswith("<<<", i):
+            step = 3
+        elif cmd.startswith("<<", i):
+            m = HEREDOC.match(cmd, i)
+            if not m:
+                return whole
+            pending.append((parts[-1], m.group(1), m.group(2) or m.group(3) or m.group(4)))
+            step = len(m.group())
+        elif c == "\n" and pending:
+            for part, dash, end in pending:
+                while True:
+                    if i >= len(cmd):
+                        return whole   # no closing line
+                    stop = cmd.find("\n", i + 1)
+                    stop = stop if stop >= 0 else len(cmd)
+                    line, i = cmd[i + 1:stop], stop
+                    if (line.lstrip("\t") if dash else line) == end:
+                        break
+                    part[1] += "\n" + line
+            pending = []
+            continue   # now at the newline after the closing line
+        elif '"' not in stack and (c in ";\n" or cmd[i:i + 2] in ("&&", "||")):
+            if c != "\n" or not re.search(r"\|&?\s*$", parts[-1][0]):
+                parts.append(["", ""])
+                i += 1 if c in ";\n" else 2
+                continue
+        parts[-1][0] += cmd[i:i + step]
+        i += step
+    return whole if '"' in stack or pending else parts
+
+
+def cd_after(header, cwd, known):
+    """(folder, whether it is known) once this part of a command has run."""
+    flat = re.sub(r"[\"'\\]", "", header)
+    if not re.search(r"\b(cd|pushd|popd)\b", flat):
+        return cwd, known
+    m = CD_FIRST.match(flat)
+    if not m or re.search(r"\||&(\s|$)", flat):
+        return cwd, False
+    to = m.group(1) or USER_HOME
+    if to == "-" or UNREADABLE.search(to) or re.search(r"[*?\[]", to):
+        return cwd, False
+    return expand(to, cwd), known or to[0] in "/~$"
+
+
+def copies_home(cmd, cwd=None):
+    """One part of the command both copies and names the inbox folder or one above it.
+    A copy whose source can't be read counts when any part names it, and so does any
+    copy next to a link made to it."""
+    named = any(home_or_above(p) for p in paths_in(cmd, cwd)[0])
+    unread, copied, linked, known = False, False, False, True
+    for header, body in shell_parts(cmd):
+        text = header + "\n" + body
+        found, flat = paths_in(text, cwd)
+        here = any(home_or_above(p) for p in found)
+        copies = COPY_ALL.search(flat)
+        if here and copies:
+            return True
+        named = named or here
+        copied = copied or bool(copies)
+        linked = linked or bool(here and re.search(r"\bln\b", flat))
+        unread = unread or bool(copies and (not known or UNREADABLE.search(text)))
+        before = cwd
+        cwd, known = cd_after(header, cwd, known)
+        named = named or bool(cwd and cwd != before and home_or_above(cwd))
+    return named and unread or linked and copied
+
+
+def secret_text(text, cwd=None, words=True, shell=False):
     """The text reaches the token or the client file. words: also when it names
-    the inbox folder and a secret-sounding word (a path built from pieces)."""
+    the inbox folder and a secret-sounding word (a path built from pieces).
+    shell: a Bash command, where an unrelated copy and path are told apart."""
     found, flat = paths_in(text, cwd)
     if any(secret_path(p) for p in found):
         return True
-    if any(home_or_above(p) for p in found) and COPY_ALL.search(flat):
+    if copies_home(text, cwd) if shell else (
+            any(home_or_above(p) for p in found) and COPY_ALL.search(flat)):
         return True
     named = HOME_WORDS.search(flat) or any(h in flat for h in HOMES)
     return bool(words and named and SECRET_WORDS.search(flat))
@@ -350,7 +459,7 @@ def main():
 
     if tool == "Bash":
         cmd = ti.get("command", "")
-        if secret_text(cmd, cwd) or TOKEN_VAR.search(cmd) or (
+        if secret_text(cmd, cwd, shell=True) or TOKEN_VAR.search(cmd) or (
                 os.environ.get("INBOX_GMAIL_TOKEN") and ENV_DUMP.search(cmd)):
             deny(secret)
         if SEND_CALL.search(cmd) or LOCAL_SEND.search(cmd):
