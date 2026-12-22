@@ -4,6 +4,10 @@ Versions follow each plugin's `.claude-plugin/plugin.json`
 (`plugins/creator-management-inbox/`, `plugins/your-voice/`). Users with auto-update
 on receive a release when that version changes.
 
+## Creator Management Inbox 1.1.3 - 2026-12-22
+
+- Fewer false alarms from the guard: a shell command that copies one thing and mentions your home folder somewhere unrelated is no longer blocked. Copying the home folder or the inbox folder still is.
+
 ## Creator Management Inbox 1.1.2 - 2026-12-20
 
 - A plugin icon (the Fluencrs F with an envelope), shown in plugin directories. Nothing else changed.

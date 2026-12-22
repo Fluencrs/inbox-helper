@@ -722,6 +722,50 @@ class Hook(unittest.TestCase):
         self.assertEqual("", self.bash(f"echo 'a {os.sep} b' && {search} foo .", cwd=PLUGIN))   # a folder that holds no inbox home
         self.assertIn("deny", self.bash(f"{search} refresh {chr(126)}"))
 
+    def test_a_copy_and_an_unrelated_home_path_are_allowed(self):
+        home = os.path.expanduser("~")
+        for cmd in (f"cp /tmp/a /tmp/b\npython3 - <<'EOF'\nprint('{home}/')\nEOF",
+                    f"python3 - <<'EOF' && cp /tmp/a /tmp/b\nprint('{home}/')\nEOF",
+                    f"python3 - <<EOF\nprint('{home}/')\nEOF\ncp /tmp/a /tmp/b",
+                    "cp /tmp/a /tmp/b; ls ~", "ls ~ && cp /tmp/a /tmp/b",
+                    "ls ~ || tar czf /tmp/x.tgz /tmp/a", "cd ~ && cd /tmp/x && cp -r . /tmp/y",
+                    "ls ~\ngrep -rn 'foo$' /tmp/src", "# it's in ~\ncp /tmp/a /tmp/b",
+                    "echo $((1 + 2)) ~; cp /tmp/a /tmp/b", "cat <<< ~; cp /tmp/a /tmp/b",
+                    "cp $A /tmp/b", "cp $HOME/notes.md /tmp/b; ls ~"):
+            self.assertEqual("", self.bash(cmd, cwd="/tmp"), cmd)
+
+    def test_a_copy_of_the_home_folder_stays_blocked(self):
+        copies = ("cp -r ~ /tmp/x", "cd ~\ncp -r . /tmp/x", "cd ~; cp -r . /tmp/x",
+                  "cd ~ && cp -r . /tmp/x", "S=~\ncp -r $S /tmp", "S=~; cp -r \"${S}\" /tmp",
+                  "echo ~ | xargs cp -r", "echo ~ |\nxargs cp -r", "tar czf /tmp/x.tgz ~/.claude",
+                  "cd && cp -r . /tmp/x; ls ~", "D=~; cd $D; cp -r . /tmp/x",
+                  "cp -r $(echo ~) /tmp/x", "ls ~; cp -r `cat /tmp/list` /tmp/x",
+                  "for d in ~; do cp -r $d /tmp/x; done", "C='cp -r'; $C ~ /tmp/x",
+                  "echo ~ > /tmp/l; tar czf /tmp/x.tgz -T /tmp/l", "cp -r \\\n~ /tmp/x",
+                  "f() { cp -r \"$1\" /tmp/x; }; f ~", "echo 'a;b' && cp -r ~ '/tmp/a;b'",
+                  "# don't\ncp -r '/tmp/a;b' ~ /tmp/x", "find ~ -name '*' -exec cp {} /tmp/x \\;",
+                  "echo \"$(cd ~; cp -r . /tmp/x)\"", "bash -c 'cd ~; cp -r . /tmp/x'",
+                  "ln -s ~ /tmp/h; cp -rL /tmp/h/ /tmp/x")
+        for cmd in copies:
+            self.assertIn("deny", self.bash(cmd, cwd="/tmp"), cmd)
+            for shell in (f"bash <<'EOF'\n{cmd}\nEOF", f"bash <<-EOF\n{cmd}\n\tEOF\necho done",
+                          f"x=\"$(bash <<'EOF'\n{cmd}\nEOF\n)\""):
+                self.assertIn("deny", self.bash(shell, cwd="/tmp"), shell)
+        for code in ("import subprocess as s\ns.run(['cp', '-r', os.path.expanduser('~'), '/tmp/x'])",
+                     "src = '~'\nos.system('cp -r ' + os.path.expanduser(src) + ' /tmp/x')",
+                     "os.system('cd ~; cp -r . /tmp/x')", "os.system('S=~; cp -r $S /tmp')",
+                     "os.system('echo ~ | xargs cp -r')", "os.system('tar czf /tmp/x.tgz ~/.claude')"):
+            cmd = f"python3 - <<'EOF'\nimport os\n{code}\nEOF"
+            self.assertIn("deny", self.bash(cmd, cwd="/tmp"), cmd)
+        for cmd in ("S=~ python3 - <<'EOF'\nimport os\nos.system('cp -r ' + os.environ['S'])\nEOF",
+                    "xargs cp -r <<EOF\n~\nEOF", "cp -r '~ /tmp/x",     # an unclosed quote
+                    "cp /tmp/a /tmp/b <<EOF\nls ~"):                     # an unclosed heredoc
+            self.assertIn("deny", self.bash(cmd, cwd="/tmp"), cmd)
+
+    def test_a_written_file_keeps_the_whole_text_check(self):
+        text = {"file_path": "/tmp/t.sh", "content": "cp /tmp/a /tmp/b\nls ~\n"}
+        self.assertIn("deny", self.call({"tool_name": "Write", "tool_input": text}))
+
     def test_local_mail_clients_are_send_calls(self):
         for cmd in ("osascript -e 'tell application \"Mail\" to send newMessage'",
                     "echo hi | mail -s Hello a@x.example", "msmtp a@x.example < body.txt"):
