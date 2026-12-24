@@ -4,6 +4,11 @@ Versions follow each plugin's `.claude-plugin/plugin.json`
 (`plugins/creator-management-inbox/`, `plugins/your-voice/`). Users with auto-update
 on receive a release when that version changes.
 
+## Creator Management Inbox 1.1.6 - 2026-12-24
+
+- Fewer false alarms from the guard: searches with filters, inside `$(...)` or in a loop, variables set to a plain folder at the start of a command, `find -name` patterns and code comments are read correctly. A block now says how to rephrase.
+- The guard reads searches and very long commands more carefully.
+
 ## Creator Management Inbox 1.1.5 - 2026-12-24
 
 - The guard is sturdier with unusual file patterns: a pattern it can't read no longer stops its other checks from running.
