@@ -94,6 +94,11 @@ COPY_OPTION = (
     (re.compile(r"\btar\b"), re.compile(r"\s-?\w*T\b"), "|;&"))
 # A search program and the words after it, up to the end of its command
 SEARCHER = re.compile(r"(?<![\w.-])(?<!git )(?:([efzru]?grep)|rg|ag)\b")
+# Long options known to stand alone
+LONE_OPTION = re.compile(r"--(?:(?:dereference-)?recursive|line-number|ignore-case|files-with(?:out)?-match(?:es)?|count|quiet"
+                         r"|silent|no-messages|(?:with|no)-filename|only-matching|invert-match|(?:word|line)-regexp"
+                         r"|(?:extended|basic|perl)-regexp|fixed-strings|text|null|colou?r|hidden|unrestricted|no-ignore\S*"
+                         r"|files|json|smart-case|case-sensitive|multiline|follow|(?:no-)?heading|pretty|trim|stats)$")
 WORD = re.compile(r"[ \t]*(?:(\d*(?:>>?|<|&>)&?[ \t]*)?((?:\"(?:\\.|[^\"\\])*\"|'[^']*'|\\.|[^\s|;&()<>\"'\\])+))", re.S)
 # What a search looks for is text, not a place: `grep -rn "$WORDS" src` reads src only.
 # Only a plain quoted pattern in its usual spot counts, and only where a command starts
@@ -255,11 +260,20 @@ def marker_path(path):
     return _is_home(d) and glob_match(".run-active", b)
 
 
+def wild_match(path, folder):
+    """A wildcard path that can stand for folder or one above it. As in the shell, a
+    wildcard reaches a dot-folder only when it starts with a dot itself."""
+    parts, names = path.strip("/").split("/"), folder.strip("/").split("/")
+    return len(parts) <= len(names) and all(
+        (p[:1] == "." or n[:1] != ".") and glob_match(n, p) for p, n in zip(parts, names))
+
+
 def home_or_above(path, skip_hidden=False):
     """The inbox folder itself or a folder above it. skip_hidden: a search that
     skips hidden folders (ripgrep) never reaches it through .claude."""
+    wild = any(c in path for c in "*?[")
     for h in HOMES:
-        if path == h:
+        if path == h or wild and wild_match(path, h):
             return True
         if h.startswith(path.rstrip("/") + "/"):
             rest = h[len(path.rstrip("/")) + 1:]
@@ -268,13 +282,19 @@ def home_or_above(path, skip_hidden=False):
     return False
 
 
+NAME_USED = re.compile(r"\$\{?([A-Za-z_]\w*)")
+
+
 def paths_in(text, cwd=None):
     """Every path-like token of a command or a script, expanded, following `cd`.
     Quotes and backslashes are dropped so they can't split a path."""
     flat = re.sub(r"[\"'\\]", "", text)
     # simple variables: A=~/.claude/inbox; cat $A/imap.json reads like the real path
-    for name, val in re.findall(r"(?:^|[\s;&|(])([A-Za-z_]\w*)=([^\s;&|)]+)", flat):
-        flat = re.sub(r"\$\{?" + name + r"\b\}?", lambda _m, v=val: v, flat)
+    used = set(NAME_USED.findall(flat))
+    for name, val in re.findall(r"(?:^|[\s;&|(])([A-Za-z_]\w*)=([^\s;&|)]+)", flat) if used else ():
+        if name in used:
+            flat = re.sub(r"\$\{?" + name + r"\b\}?", lambda _m, v=val: v, flat)
+            used.update(NAME_USED.findall(val))
     # braces first ({a,b} expands before the comma can split it), then commas
     tokens = [part for t in re.split(r"[\s;|&<>()`=+]+", flat) if t
               for v in _braces(t) for part in v.split(",") if part]
@@ -283,7 +303,7 @@ def paths_in(text, cwd=None):
         p = expand(tok, cur)
         if prev in ("cd", "pushd") and p:
             cur = p
-        elif p and tok.strip(os.sep):   # only slashes: text ("a or b", a code comment), not a path
+        elif p and not re.fullmatch(r"/[/*]*", tok):   # text ("a or b", a code comment), not a path
             out.append(p)
         prev = tok
     return out, flat
@@ -460,8 +480,7 @@ def searches_here(text):
                 skip, deep = False, deep or word == "recurse"
             elif word.startswith("--") and word != "--":
                 deep = deep or bool(re.match(r"--(dereference-)?recursive|--directories|--hidden|--unrestr", word))
-                skip = bool(re.fullmatch(r"--(include|exclude|exclude-dir|max-count|context|glob|type|directories"
-                                         r"|after-context|before-context|exclude-from)", word))
+                skip = "=" not in word and not LONE_OPTION.match(word)   # may take the next word
                 given = given or int(bool(re.match(r"--(regexp|file)=", word)))
             elif word.startswith("-") and word not in ("-", "--"):
                 flags = re.match(r"-([^%s]*)([%s]?)(.*)" % (takes, takes), word, re.S)
@@ -493,6 +512,8 @@ def copies_home(cmd, cwd=None):
             copies = copies_all(flat)
             if searches_here(text):   # in the current folder, or one this text moves to
                 moved = [expand(d, cwd) for d in re.findall(r"\b(?:cd|pushd)\s+[\"']?([^\s;|&<>()\"']+)", text)]
+                if re.search(r"\bcd[ \t]*(?=$|[;|&)\n])", text):
+                    moved.append(USER_HOME)
                 here = here or any(p and home_or_above(p) for p in [cwd] + moved)
                 copies, unread = True, unread or not known
             if here and copies:

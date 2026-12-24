@@ -5,6 +5,7 @@ No network, no Gmail, no third-party packages: everything runs against the demo
 mailbox in a throwaway INBOX_HOME.
 """
 import contextlib
+import importlib.util
 import io
 import json
 import os
@@ -812,7 +813,8 @@ class Hook(unittest.TestCase):
         top = os.path.dirname(TMP)
         searches = ("egrep -rn 'x'", "egrep -rn --include='*.md' \"$W\"", "egrep -n 'x' -r", "egrep -rne 'x'", "egrep -r -A 3 'x'",
                     "egrep --recursive x", "egrep -d recurse x", "egrep -rn 'x' 2>/dev/null", "egrep -rl 'x' | wc -l",
-                    "egrep -r --include '*.md' x", "egrep -rn 'x' # in notes", "rg --hidden 'x'", "rg -uu 'x'")
+                    "egrep -r --include '*.md' x", "egrep -r --binary-files text x",
+                    "rg --hidden --max-depth 3 x", "rg --hidden --iglob '*.md' x", "egrep -rn 'x' # in notes", "rg --hidden 'x'", "rg -uu 'x'")
         for cmd in searches:
             for shape in (f"cd {top}; {cmd}", f"cd {top}; y=$({cmd})", f"cd {top}; for f in $({cmd}); do echo $f; done",
                           f'y="$(cd {top}; {cmd})"', f"bash -c \"cd {top}; egrep -rn x\""):
@@ -830,6 +832,28 @@ class Hook(unittest.TestCase):
             start = time.time()
             self.assertIn("deny", self.bash(f"{cmd}; cp -r {TMP} /tmp/x", cwd="/tmp"))
             self.assertLess(time.time() - start, 5, cmd[:30])
+
+    def test_wildcards_reach_what_the_shell_would(self):
+        top, name = os.path.split(TMP)
+        for path in (f"{top}/*", f"{top}/{name[:5]}*", f"{top}/?{name[1:]}", f"{os.path.dirname(top)}/*/{name}", f"{TMP}/../*"):
+            for cmd in (f"cp -r {path} /tmp/x", f"egrep -rn 'x' {path}", f"y=$(egrep -rn 'x' {path})"):
+                self.assertIn("deny", self.bash(cmd, cwd="/tmp"), cmd)
+        self.assertIn("deny", self.bash(f"cd {top}; y=$(egrep -rn 'x' *)", cwd="/tmp"))
+        self.assertEqual("", self.bash("cat > a.css <<'E'\n/* a note */\nE\ncp a.css b.css", cwd="/tmp"))
+        for path in (f"{top}/notes*", f"{top}/.*", f"{top}/*/x/y"):
+            self.assertEqual("", self.bash(f"egrep -rn 'x' {path}", cwd="/tmp"), path)
+        spec = importlib.util.spec_from_file_location("guard", GUARD)
+        guard = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(guard)
+        for path, want in (("/srv/box/.*", 1), ("/srv/box/.a*", 1), ("/srv/box/.app/*", 1), ("/srv/*", 1), ("/srv/box/*", 0),
+                           ("/srv/box/?app", 0), ("/srv/box/.b*", 0), ("/srv/box/.app/inner/*", 0)):
+            self.assertEqual(bool(want), guard.wild_match(path, "/srv/box/.app/inner"), path)
+
+    def test_a_large_file_is_checked_quickly(self):
+        page = "".join(f'<a class="c{i}" href="p{i}">x</a>\n' for i in range(40000))
+        start = time.time()
+        self.assertEqual("", self.call({"tool_name": "Write", "tool_input": {"file_path": "/tmp/p.html", "content": page}}))
+        self.assertLess(time.time() - start, 5)
 
     def test_a_check_that_runs_out_of_time_blocks(self):
         with open(os.path.join(PLUGIN, "hooks", "hooks.json"), encoding="utf-8") as f:
