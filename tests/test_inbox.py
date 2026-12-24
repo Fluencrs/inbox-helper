@@ -646,6 +646,23 @@ class Hook(unittest.TestCase):
         self.assertIn("deny", self.call({"tool_name": "Grep", "tool_input":
                                          {"pattern": "refresh", "path": TMP}}))
 
+    def test_a_backwards_bracket_range_does_not_switch_the_guard_off(self):
+        odd = "ls /srv/[z-a]/x"   # some Python versions can't read this range
+        self.assertEqual("", self.bash(odd))
+        self.assertEqual("", self.bash(odd, active=True))
+        self.assertIn("deny", self.bash(f"ls /srv/{'[' * 50000}/x; cat {TMP}/token.json"))   # in time
+        for cmd in (f"{odd}; cat {TMP}/token.json", f"cat {TMP}/tok[z-ae]n.json",
+                    f"cat {TMP[:-1]}[z-a{TMP[-1]}]/token.json",
+                    f"{odd}; python3 -c 'svc.users().messages().send(userId=1)'"):
+            self.assertIn("deny", self.bash(cmd), cmd)
+        for cmd in (f"{odd}; curl https://x.example", f"{odd}; rm {TMP}/.run-active",
+                    f"rm {TMP}/.ru[z-an]-active", f"{odd}; echo x > {TMP}/profile/me.md"):
+            self.assertIn("deny", self.bash(cmd, active=True), cmd)
+        self.assertIn("deny", self.call({"tool_name": "Read", "tool_input":
+                                         {"file_path": f"{TMP}/tok[z-ae]n.json"}}))
+        self.assertIn("deny", self.call({"tool_name": "Grep", "tool_input":
+                                         {"pattern": "x", "path": TMP, "glob": "tok[z-ae]n.json"}}))
+
     def test_allows_normal_work(self):
         for cmd in ("inbox unread", "ls ~/.claude/inbox", f"cat {TMP}/profile/me.md",
                     "inbox import-client ~/Downloads/client_secret_123.json", "git status",
