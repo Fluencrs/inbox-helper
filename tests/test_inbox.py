@@ -798,6 +798,15 @@ class Hook(unittest.TestCase):
             self.assertIn("deny", self.bash(cmd, cwd="/tmp"), cmd)
         self.assertEqual("", self.bash(f"cd {top}; n=$(egrep -rl 'foo(' notes)", cwd="/tmp"))
 
+    def test_a_looked_up_copy_program_stays_unreadable(self):
+        top = os.path.dirname(TMP)
+        for cmd in (f"$(which rsync) -a {top} out", f"\"$(command -v rsync)\" -a {top} out",
+                    f"R=$(which rsync); $R -a {top} out", f"sudo $(which rsync) -a {top} out",
+                    f"R=$(type -p rsync); sudo \"$R\" -a {top} out", f"$(echo rsync) -a {top} out",
+                    f"R=$(egrep -rho 'x' /tmp/l); $R -a {top} out", f"if $(which rsync) -a {top} out; then :; fi",
+                    f"A=1 $(which rsync) -a {top} out", f"x=$(find /tmp/l -exec cp -r {top} out \\;)"):
+            self.assertIn("deny", self.bash(cmd, cwd="/tmp"), cmd)
+
     def test_a_long_command_is_still_checked_in_time(self):
         names = "".join(f"V{i}=/tmp/a; " for i in range(60))
         for cmd in (names + "read x " * 6000, "D=/tmp/a; " + "read x " * 2500, "find a " + "-name 'x' " * 1900,

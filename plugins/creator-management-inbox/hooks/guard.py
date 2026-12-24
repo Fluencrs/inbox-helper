@@ -107,6 +107,12 @@ OTHER_CODE = re.compile(r"\b(?:eval|source|bash|sh|zsh|dash|ksh|env|sudo|su|ssh|
                         r"|awk|make|trap|alias|function)\b|<<|(?:^|[;&|\n])\s*\.\s|\(\)")
 IN_QUOTES = re.compile(r"\"(?:\\.|[^\"\\])*\"|'[^']*'|\$(?:\w+|\{\w+\})", re.S)
 SUBSHELL = re.compile(r"\$\(([^()`]*)\)")
+# Inside $(...), only a plain search is told apart from the command around it
+PLAIN_SEARCH = re.compile(r"\s*(?:e?grep|rg|ag|find)\s(?![\s\S]*(?:\b(?:cp|rsync|scp|tar|zip|7z|ditto|rclone|cat"
+                          r"|xargs|tee|sh|bash|zsh|env|sudo|exec)\b|-exec|-ok|-delete|-fprint|\n))")
+# A program that isn't named in plain sight: $TOOL ..., "$(which x)" ..., sudo $TOOL ...
+HIDDEN_PROGRAM = re.compile(r"(?:^|[;|&({\n])\s*(?:(?:do|then|else|if|elif|while|until|!|sudo|env|time|nohup|nice|exec"
+                            r"|command|builtin|xargs|caffeinate|\w+=\S*|-\S+)\s+)*[\"']?(?:\$[\w{(]|`)")
 MAX_STEPS, MAX_TEXT = 60, 20000   # a huge command must not outlast the hook's timeout: it stays strict
 # A copy whose source isn't in its own text: a variable, $(...), xargs, a file list, a
 # script's input, or a copy command kept in a variable or alias for later.
@@ -391,7 +397,7 @@ def plain(cmd):
 def subshells(text):
     """[the text around its $(...), then each $(...) on its own]. What a $(...) hands
     over stays unreadable (${_}) to the command around it. Any other bracket (in quotes,
-    a function, a sum) or a quote cut in half: the text stays whole."""
+    a function, a sum), a quote cut in half, or a copy inside: the text stays whole."""
     if not text.count("$(") == text.count("(") == text.count(")") or re.search(r"\\[()\"']|\bcase\b", text):
         return [text]
     out, rest = [], text
@@ -401,7 +407,10 @@ def subshells(text):
         rest = rest[:m.start()] + "${_}" + rest[m.end():]
         m = SUBSHELL.search(rest)
     pieces = [rest] + out
-    return [text] if any(p.count(q) % 2 for p in pieces for q in "\"'") else pieces
+    if any(p.count(q) % 2 for p in pieces for q in "\"'") or "$(" in rest or any(
+            COPY_ALL.search(paths_in(p)[1]) and not PLAIN_SEARCH.match(p) for p in out):
+        return [text]
+    return pieces
 
 
 def copies_home(cmd, cwd=None):
@@ -413,9 +422,10 @@ def copies_home(cmd, cwd=None):
         r"[`(]\s*(?:cd|pushd)\s+[\"']?((?:\$HOME\b)?[^\s;|&<>()\"'$]*)", cmd) if d]
     named = any(p and home_or_above(p) for p in paths_in(cmd, cwd)[0] + went)
     unread, copied, linked, known = False, False, False, True
+    split = (lambda text: [text]) if len(cmd) > MAX_TEXT or HIDDEN_PROGRAM.search(cmd) else subshells
     for header, body in shell_parts(cmd):
         moves = re.search(r"\b(cd|pushd|popd)\b", header + body)
-        for depth, text in enumerate(subshells(header + "\n" + body)):
+        for depth, text in enumerate(split(header + "\n" + body)):
             found, flat = paths_in(text, cwd)
             here = any(home_or_above(p) for p in found)
             copies = COPY_ALL.search(flat)
