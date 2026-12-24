@@ -82,7 +82,15 @@ ENV_DUMP = re.compile(r"\bprintenv\b|(?:^|[;&|(`]\s*)(?:env|set|export\s+-p|"
 # "tok" only at a word start (token, tok*): a creator note named lena-tiktok.md is fine
 SECRET_WORDS = re.compile(r"\btok|client_secret|secret|refresh|imap\.json|approval\.key", re.I)
 COPY_ALL = re.compile(r"\b(cp|rsync|scp|tar|zip|7z|ditto|rclone)\b|\b(grep|rg|ag|egrep)\b"
-                      r"[^|;&]*\s-\w*[rR]|\bfind\b[^|;&]*-exec|\bcat\b[^|;&]*\*")
+                      r"[^|;&]*\s-\w*[rR]|\bfind\b[^|;&]*-exec|\bcat\b[^|;&\n]*\*")
+# What a search looks for is text, not a place: `grep -rn "$WORDS" src` reads src only.
+# Only a plain quoted pattern right after short options counts, and only where a command
+# starts (a file named rg is not a search): never after -e or -f, nothing the shell would
+# run, no mixed quotes, not something that looks like an option.
+SEARCH_PATTERN = re.compile(r"((?:^|[;|&\n])[ \t]*(?:(?:do|then|else)[ \t]+)?"
+                            r"(?:e?grep|rg|ag)(?:[ \t]+-[A-Za-dg-z0-9]+)*[ \t]+)"
+                            r"(?:'(?!-)[^'\"\n]*'|\"(?!-)(?:[^\"'`$\\\n]|\\[^\n]|\$\w+|\$\{\w+\}|\$(?=[\")| ]))*\")"
+                            r"(?=[\s;|&]|$)")
 # A copy whose source isn't in its own text: a variable, $(...), xargs, a file list, a
 # script's input, or a copy command kept in a variable or alias for later.
 UNREADABLE = re.compile(r"\$(?!\{?(?:HOME|INBOX_HOME)\b)(?=[\w{(@*])|`|\bxargs\b|--files-from"
@@ -311,6 +319,7 @@ def copies_home(cmd, cwd=None):
     """One part of the command both copies and names the inbox folder or one above it.
     A copy whose source can't be read counts when any part names it, and so does any
     copy next to a link made to it."""
+    cmd = SEARCH_PATTERN.sub(r"\1PATTERN", cmd.replace("\\\n", " "))
     named = any(home_or_above(p) for p in paths_in(cmd, cwd)[0])
     unread, copied, linked, known = False, False, False, True
     for header, body in shell_parts(cmd):

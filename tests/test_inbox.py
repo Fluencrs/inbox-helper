@@ -734,6 +734,16 @@ class Hook(unittest.TestCase):
                     "cp $A /tmp/b", "cp $HOME/notes.md /tmp/b; ls ~"):
             self.assertEqual("", self.bash(cmd, cwd="/tmp"), cmd)
 
+    def test_what_a_search_looks_for_is_not_a_path(self):
+        for cmd in (f"cd {os.path.dirname(TMP)}; egrep -rn \"$WORDS\" notes", f"egrep -rn '({TMP}|x)' /tmp/src",
+                    f"ls {TMP}\ncat > /tmp/a.txt <<'E'\n3 * 4\nE"):
+            self.assertEqual("", self.bash(cmd, cwd="/tmp"), cmd)
+        for cmd in (f"egrep -rn 'x' {TMP}", f"egrep -rn \"$WORDS\" {TMP}", f"cd {TMP}; egrep -rn 'x' .",
+                    f"D={TMP}; egrep -rn 'x' \"$D\"", f"D={TMP}; egrep -re x \"$D\"",
+                    f"D={TMP}; egrep \"-r\" x \"$D\"", f"cp -r rg '{TMP}' /tmp/x",
+                    f"cp -r \\\nrg '{TMP}' /tmp/x", f"echo {TMP} | xargs egrep -r 'x'"):
+            self.assertIn("deny", self.bash(cmd, cwd="/tmp"), cmd)
+
     def test_a_copy_of_the_home_folder_stays_blocked(self):
         copies = ("cp -r ~ /tmp/x", "cd ~\ncp -r . /tmp/x", "cd ~; cp -r . /tmp/x",
                   "cd ~ && cp -r . /tmp/x", "S=~\ncp -r $S /tmp", "S=~; cp -r \"${S}\" /tmp",
