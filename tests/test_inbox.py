@@ -5,6 +5,7 @@ No network, no Gmail, no third-party packages: everything runs against the demo
 mailbox in a throwaway INBOX_HOME.
 """
 import contextlib
+import importlib.util
 import io
 import json
 import os
@@ -12,6 +13,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -760,6 +762,105 @@ class Hook(unittest.TestCase):
                     f"D={TMP}; egrep \"-r\" x \"$D\"", f"cp -r rg '{TMP}' /tmp/x",
                     f"cp -r \\\nrg '{TMP}' /tmp/x", f"echo {TMP} | xargs egrep -r 'x'"):
             self.assertIn("deny", self.bash(cmd, cwd="/tmp"), cmd)
+
+    def test_searches_after_cd_and_known_variables(self):
+        top = os.path.dirname(TMP)
+        for cmd in ("egrep -rl --include='*.md' --exclude-dir=repos \"$W\" notes", "egrep -ril -- \"$W\" notes",
+                    "for f in $(egrep -rl \"$W\" notes); do echo $f; done", "n=$(egrep -rl 'x' notes | wc -l)",
+                    "find notes -name \"$W-*.md\" -path '*meet*' -exec egrep -l 'x' {} +",
+                    "D=/tmp/logos; cp \"$D/a.svg\" src/a.svg"):
+            self.assertEqual("", self.bash(f"cd {top}; {cmd}", cwd=PLUGIN), cmd)
+        for cmd in ("egrep -rn --include='*.md' 'x' .", "x=$(egrep -rn 'x' .)", "x=$(cp -r . /tmp/x)",
+                    "if egrep -rn 'x' .; then :; fi", "cp -r \"$W\" /tmp/x", "cp -r $(cat /tmp/list) /tmp/x",
+                    f"D=/tmp/a; D={top}; cp -r $D /tmp/x", f"D=/tmp/a; for D in {top}; do cp -r $D /tmp/x; done",
+                    f"D=/tmp/a; eval D={top}; cp -r $D /tmp/x", f"D=/tmp/a; read D <<< {top}; cp -r $D /tmp/x",
+                    f"cd {os.path.basename(TMP)}; find . -name 'token.json' | xargs cat"):
+            self.assertIn("deny", self.bash(f"cd {top}; {cmd}", cwd=PLUGIN), cmd)
+            self.assertIn("deny", self.bash(f'y="$(cd {top}; {cmd})"', cwd=PLUGIN), cmd)
+        self.assertEqual("", self.bash(f"D=/tmp/a; cd {top}; cp \"$D/x\" notes/", cwd=PLUGIN))
+
+    def test_only_a_certain_variable_is_filled_in(self):
+        top, copy = os.path.dirname(TMP), "cp -r ./$D /tmp/x"
+        for cmd in (f"cd {top}; {copy}; D=/tmp/a", f"cd {top}; false && D=/tmp/a; {copy}",
+                    f"cd {top} && D=/tmp/a; {copy}", f"cd {top}; if false; then D=/tmp/a; fi; {copy}",
+                    f"D=/tmp/a; cd {top}; unset D; {copy}", f"D=/tmp/a; cd {top}; D[0]=; {copy}",
+                    f"D=/tmp/a; cd {top}; read D; {copy}", f"D=/tmp/a; cd {top}; declare -n E=D; E=; {copy}",
+                    f"D=/tmp/a; cd {top}; bash -c '{copy}'", f"D=''; cd {top}; {copy}",
+                    f"PWD=/tmp/a; cd {top}; cp -r $PWD /tmp/x", f"(D=/tmp/a); cd {top}; {copy}",
+                    f"ls {top} | xargs find -type f -exec egrep x"):
+            self.assertIn("deny", self.bash(cmd, cwd=PLUGIN), cmd)
+
+    def test_a_bracket_or_separator_in_quotes_splits_nothing(self):
+        top = os.path.dirname(TMP)
+        for cmd in (f"x=$(egrep -rn -A 3 '}});' {top})", f"x=$(egrep -rn -e 'foo)' {top})", f"x=$(egrep -rn -A 3 \"a)\" {top})",
+                    f"x=$(egrep -rn -A 3 'a)' -e '$(' {top})", f"x=$(egrep -rn -A 3 a\\) {top})",
+                    f"x=$(case a in a) cp -r {top} /tmp/x;; esac)", f"D=\"/one;two\"; cp -r $D {top} /tmp/x",
+                    f"D='/one&&two'; cp -r $D {top} /tmp/x"):
+            self.assertIn("deny", self.bash(cmd, cwd="/tmp"), cmd)
+        self.assertEqual("", self.bash(f"cd {top}; n=$(egrep -rl 'foo(' notes)", cwd="/tmp"))
+
+    def test_a_looked_up_copy_program_stays_unreadable(self):
+        top = os.path.dirname(TMP)
+        for cmd in (f"$(which rsync) -a {top} out", f"\"$(command -v rsync)\" -a {top} out",
+                    f"R=$(which rsync); $R -a {top} out", f"sudo $(which rsync) -a {top} out",
+                    f"R=$(type -p rsync); sudo \"$R\" -a {top} out", f"$(echo rsync) -a {top} out",
+                    f"R=$(egrep -rho 'x' /tmp/l); $R -a {top} out", f"if $(which rsync) -a {top} out; then :; fi",
+                    f"A=1 $(which rsync) -a {top} out", f"sudo -u bob $(which rsync) -a {top} out",
+                    f"timeout 5 $(which rsync) -a {top} out", f"x=$(find /tmp/l -exec cp -r {top} out \\;)"):
+            self.assertIn("deny", self.bash(cmd, cwd="/tmp"), cmd)
+
+    def test_a_search_that_names_no_folder_reads_the_current_one(self):
+        top = os.path.dirname(TMP)
+        searches = ("egrep -rn 'x'", "egrep -rn --include='*.md' \"$W\"", "egrep -n 'x' -r", "egrep -rne 'x'", "egrep -r -A 3 'x'",
+                    "egrep --recursive x", "egrep -d recurse x", "egrep -rn 'x' 2>/dev/null", "egrep -rl 'x' | wc -l",
+                    "egrep -r --include '*.md' x", "egrep -r --binary-files text x",
+                    "rg --hidden --max-depth 3 x", "rg --hidden --iglob '*.md' x", "egrep -rn 'x' # in notes", "rg --hidden 'x'", "rg -uu 'x'")
+        for cmd in searches:
+            for shape in (f"cd {top}; {cmd}", f"cd {top}; y=$({cmd})", f"cd {top}; for f in $({cmd}); do echo $f; done",
+                          f'y="$(cd {top}; {cmd})"', f"bash -c \"cd {top}; egrep -rn x\""):
+                self.assertIn("deny", self.bash(shape, cwd="/tmp"), shape)
+            self.assertIn("deny", self.bash(cmd, cwd=top), cmd)
+            self.assertEqual("", self.bash(cmd, cwd=PLUGIN), cmd)
+        for cmd in ("egrep -rn 'x' notes", "egrep -rn -A 3 'x' notes", "egrep -rne 'x' notes", "egrep -n 'x' a.md | egrep y",
+                    "egrep -rn 'x' --include='*.md' notes 2>/dev/null", "rg 'x'", "git grep -rn x"):
+            self.assertEqual("", self.bash(f"cd {top}; {cmd}", cwd="/tmp"), cmd)
+
+    def test_a_long_command_is_still_checked_in_time(self):
+        names = "".join(f"V{i}=/tmp/a; " for i in range(60))
+        for cmd in (names + "read x " * 6000, "D=/tmp/a; " + "read x " * 2500, "find a " + "-name 'x' " * 1900,
+                    "$(echo a) " * 4000):
+            start = time.time()
+            self.assertIn("deny", self.bash(f"{cmd}; cp -r {TMP} /tmp/x", cwd="/tmp"))
+            self.assertLess(time.time() - start, 5, cmd[:30])
+
+    def test_wildcards_reach_what_the_shell_would(self):
+        top, name = os.path.split(TMP)
+        for path in (f"{top}/*", f"{top}/{name[:5]}*", f"{top}/?{name[1:]}", f"{os.path.dirname(top)}/*/{name}", f"{TMP}/../*"):
+            for cmd in (f"cp -r {path} /tmp/x", f"egrep -rn 'x' {path}", f"y=$(egrep -rn 'x' {path})"):
+                self.assertIn("deny", self.bash(cmd, cwd="/tmp"), cmd)
+        self.assertIn("deny", self.bash(f"cd {top}; y=$(egrep -rn 'x' *)", cwd="/tmp"))
+        self.assertEqual("", self.bash("cat > a.css <<'E'\n/* a note */\nE\ncp a.css b.css", cwd="/tmp"))
+        for path in (f"{top}/notes*", f"{top}/.*", f"{top}/*/x/y"):
+            self.assertEqual("", self.bash(f"egrep -rn 'x' {path}", cwd="/tmp"), path)
+        spec = importlib.util.spec_from_file_location("guard", GUARD)
+        guard = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(guard)
+        for path, want in (("/srv/box/.*", 1), ("/srv/box/.a*", 1), ("/srv/box/.app/*", 1), ("/srv/*", 1), ("/srv/box/*", 0),
+                           ("/srv/box/?app", 0), ("/srv/box/.b*", 0), ("/srv/box/.app/inner/*", 0)):
+            self.assertEqual(bool(want), guard.wild_match(path, "/srv/box/.app/inner"), path)
+
+    def test_a_large_file_is_checked_quickly(self):
+        page = "".join(f'<a class="c{i}" href="p{i}">x</a>\n' for i in range(40000))
+        start = time.time()
+        self.assertEqual("", self.call({"tool_name": "Write", "tool_input": {"file_path": "/tmp/p.html", "content": page}}))
+        self.assertLess(time.time() - start, 5)
+
+    def test_a_check_that_runs_out_of_time_blocks(self):
+        with open(os.path.join(PLUGIN, "hooks", "hooks.json"), encoding="utf-8") as f:
+            limit = json.load(f)["hooks"]["PreToolUse"][0]["hooks"][0]["timeout"]
+        start = time.time()
+        self.assertIn("deny", self.bash("cd a\n" * 60000, cwd="/tmp"))
+        self.assertLess(time.time() - start, limit)
 
     def test_a_copy_of_the_home_folder_stays_blocked(self):
         copies = ("cp -r ~ /tmp/x", "cd ~\ncp -r . /tmp/x", "cd ~; cp -r . /tmp/x",

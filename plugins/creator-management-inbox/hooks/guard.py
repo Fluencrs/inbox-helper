@@ -25,13 +25,15 @@ While an inbox run is active (`inbox run start` ... `inbox run end`):
 It is a deny-list. It stops accidents and plain attempts; a command written to hide
 what it does (a path or a call assembled from pieces) can get past it.
 
-It fails OPEN on its own errors (a broken guard must not break Claude Code),
+It fails OPEN on its own errors (a broken guard must not break Claude Code), except
+when a check runs out of time: hooks.json would let that call through unchecked,
 and it is one layer of several - see SECURITY.md.
 """
 import fnmatch
 import json
 import os
 import re
+import signal
 import sys
 import time
 
@@ -81,20 +83,59 @@ ENV_DUMP = re.compile(r"\bprintenv\b|(?:^|[;&|(`]\s*)(?:env|set|export\s+-p|"
                       r"declare\s+-[a-z]*x)\s*(?:$|[;&|)>`])|/proc/\S*/environ|os\.environ\b(?!\.get\(\s*[\"']INBOX_HOME)", re.I)
 # "tok" only at a word start (token, tok*): a creator note named lena-tiktok.md is fine
 SECRET_WORDS = re.compile(r"\btok|client_secret|secret|refresh|imap\.json|approval\.key", re.I)
-COPY_ALL = re.compile(r"\b(cp|rsync|scp|tar|zip|7z|ditto|rclone)\b|\b(grep|rg|ag|egrep)\b"
-                      r"[^|;&]*\s-\w*[rR]|\bfind\b[^|;&]*-exec|\bcat\b[^|;&\n]*\*")
+COPY_WORD = re.compile(r"\b(?:cp|rsync|scp|tar|zip|7z|ditto|rclone|rgrep)\b")
+# A reader, and the option that makes it read everything: looked for up to the end of its command
+COPY_OPTION = (
+    (re.compile(r"\b(?:[efzru]?grep|rg|ag)\b"), re.compile(r"\s-\w*[rR]|\s--(?:dereference-)?recursive|\s--directories"
+                                                         r"|\s-d\s*recurse"), "|;&"),
+    (re.compile(r"\b(?:rg|ag)\b"), re.compile(r"\s(?:--hidden|--unrestricted|-\w*u|-\.)"), "|;&"),
+    (re.compile(r"\bfind\b"), re.compile(r"-exec"), "|;&"),
+    (re.compile(r"\bcat\b"), re.compile(r"\*"), "|;&\n"),
+    (re.compile(r"\btar\b"), re.compile(r"\s-?\w*T\b"), "|;&"))
+# A search program and the words after it, up to the end of its command
+SEARCHER = re.compile(r"(?<![\w.-])(?<!git )(?:([efzru]?grep)|rg|ag)\b")
+# Long options known to stand alone
+LONE_OPTION = re.compile(r"--(?:(?:dereference-)?recursive|line-number|ignore-case|files-with(?:out)?-match(?:es)?|count|quiet"
+                         r"|silent|no-messages|(?:with|no)-filename|only-matching|invert-match|(?:word|line)-regexp"
+                         r"|(?:extended|basic|perl)-regexp|fixed-strings|text|null|colou?r|hidden|unrestricted|no-ignore\S*"
+                         r"|files|json|smart-case|case-sensitive|multiline|follow|(?:no-)?heading|pretty|trim|stats)$")
+WORD = re.compile(r"[ \t]*(?:(\d*(?:>>?|<|&>)&?[ \t]*)?((?:\"(?:\\.|[^\"\\])*\"|'[^']*'|\\.|[^\s|;&()<>\"'\\])+))", re.S)
 # What a search looks for is text, not a place: `grep -rn "$WORDS" src` reads src only.
-# Only a plain quoted pattern right after short options counts, and only where a command
-# starts (a file named rg is not a search): never after -e or -f, nothing the shell would
-# run, no mixed quotes, not something that looks like an option.
-SEARCH_PATTERN = re.compile(r"((?:^|[;|&\n])[ \t]*(?:(?:do|then|else)[ \t]+)?"
-                            r"(?:e?grep|rg|ag)(?:[ \t]+-[A-Za-dg-z0-9]+)*[ \t]+)"
-                            r"(?:'(?!-)[^'\"\n]*'|\"(?!-)(?:[^\"'`$\\\n]|\\[^\n]|\$\w+|\$\{\w+\}|\$(?=[\")| ]))*\")"
-                            r"(?=[\s;|&]|$)")
+# Only a plain quoted pattern in its usual spot counts, and only where a command starts
+# (a file named rg is not a search): never after -e or -f, nothing the shell would run,
+# no mixed quotes, not something that looks like an option.
+_START = r"(?:^|[;|&(\n])[ \t]*(?:(?:do|then|else|if|elif|while|until|!)[ \t]+)*"
+_QUOTED = (r"(?:'(?!-)[^'\"\n]*'|\"(?!-)(?:[^\"'`$\\\n]|\\[^\n]|\$\w+|\$\{\w+\}|\$(?=[\")| ]))*\")"
+           r"(?=[\s;|&)]|$)")
+_FILTER = r"--(?:include|exclude|exclude-dir|colou?r)="
+SEARCH_PATTERN = re.compile(r"(" + _START + r"(?:e?grep|rg|ag)(?:[ \t]+(?:-[A-Za-dg-z0-9]+|--(?=[ \t])|"
+                            + _FILTER + r"(?:[^\s\"'`$;|&()<>]+|'[^'\n]*'|\"[^\"`$\n]*\")|'"
+                            + _FILTER + r"[^'\n]*'))*[ \t]+)" + _QUOTED)
+FIND_PATTERN = re.compile(r"(" + _START + r"find[ \t][^|;&\n]*?[ \t]-i?(?:name|path|regex)[ \t]+)" + _QUOTED)
+# How a command may open: D=/tmp/x, cd or set, each on its own. Nothing here is conditional.
+OPENING = re.compile(r"[ \t\n;]*(?:(?:export[ \t]+)?([A-Za-z_]\w*)=(\"[/~][\w/.~ -]*\"|'[/~][\w/.~ -]*'|"
+                     r"[/~][\w/.~-]*)|cd[ \t]+[^\s\"'`$\\;|&()<>]+|set[ \t]+-\w+)[ \t]*(?=;|\n|&&|$)")
+# Names the shell itself changes
+SHELL_NAME = re.compile(r"HOME|INBOX_HOME|\w*PWD|_|REPLY|reply|S?RANDOM|SECONDS|EPOCH\w*|LINENO|BASH\w*|ZSH\w*"
+                        r"|PPID|OPT\w+|FUNCNAME|DIRSTACK|dirstack|COLUMNS|LINES|path|cdpath|argv|status"
+                        r"|pipestatus|match|M[A-Z]+|COPROC|IFS")
+# Where a variable may mean something else: code run by another shell or program, a heredoc
+OTHER_CODE = re.compile(r"\b(?:eval|source|bash|sh|zsh|dash|ksh|env|sudo|su|ssh|osascript|python[\d.]*|perl|ruby|node"
+                        r"|awk|make|trap|alias|function)\b|<<|(?:^|[;&|\n])\s*\.\s|\(\)")
+IN_QUOTES = re.compile(r"\"(?:\\.|[^\"\\])*\"|'[^']*'|\$(?:\w+|\{\w+\})", re.S)
+SUBSHELL = re.compile(r"\$\(([^()`]*)\)")
+# Inside $(...), only a plain search is told apart from the command around it
+PLAIN_SEARCH = re.compile(r"\s*(?:e?grep|rg|ag|find)\s(?![\s\S]*(?:\b(?:cp|rsync|scp|tar|zip|7z|ditto|rclone|cat"
+                          r"|xargs|tee|sh|bash|zsh|env|sudo|exec)\b|-exec|-ok|-delete|-fprint|\n))")
+# A program that isn't named in plain sight: $TOOL ..., "$(which x)" ..., sudo $TOOL ...
+HIDDEN_PROGRAM = re.compile(r"(?:^|[;|&({\n])\s*(?:(?:do|then|else|if|elif|while|until|!|sudo|env|time|nohup|nice|exec"
+                            r"|command|builtin|xargs|caffeinate|g?timeout|\d\S*|\w+=\S*|-[ugpCThnk]\s+\w+|-\S+)\s+)*[\"']?(?:\$[\w{(]|`)")
+CHECK_SECONDS = 7   # under the hook's own timeout in hooks.json
+MAX_STEPS, MAX_TEXT = 60, 20000   # a huge command must not outlast the hook's timeout: it stays strict
 # A copy whose source isn't in its own text: a variable, $(...), xargs, a file list, a
 # script's input, or a copy command kept in a variable or alias for later.
 UNREADABLE = re.compile(r"\$(?!\{?(?:HOME|INBOX_HOME)\b)(?=[\w{(@*])|`|\bxargs\b|--files-from"
-                        r"|\btar\b[^|;&]*\s-?\w*T\b|\s-@|\b(environ|getenv|argv|stdin)\b"
+                        r"|\s-@|\b(environ|getenv|argv|stdin)\b"
                         r"|=[\"']?(?:[\w./]*/)?(cp|rsync|scp|tar|zip|7z|ditto|rclone)(?![\w./-])")
 SINGLE_QUOTED = re.compile(r"'[^']*'")
 ANSI_QUOTED = re.compile(r"'(?:\\.|[^'\\])*'", re.S)
@@ -219,11 +260,20 @@ def marker_path(path):
     return _is_home(d) and glob_match(".run-active", b)
 
 
+def wild_match(path, folder):
+    """A wildcard path that can stand for folder or one above it. As in the shell, a
+    wildcard reaches a dot-folder only when it starts with a dot itself."""
+    parts, names = path.strip("/").split("/"), folder.strip("/").split("/")
+    return len(parts) <= len(names) and all(
+        (p[:1] == "." or n[:1] != ".") and glob_match(n, p) for p, n in zip(parts, names))
+
+
 def home_or_above(path, skip_hidden=False):
     """The inbox folder itself or a folder above it. skip_hidden: a search that
     skips hidden folders (ripgrep) never reaches it through .claude."""
+    wild = any(c in path for c in "*?[")
     for h in HOMES:
-        if path == h:
+        if path == h or wild and wild_match(path, h):
             return True
         if h.startswith(path.rstrip("/") + "/"):
             rest = h[len(path.rstrip("/")) + 1:]
@@ -232,13 +282,19 @@ def home_or_above(path, skip_hidden=False):
     return False
 
 
+NAME_USED = re.compile(r"\$\{?([A-Za-z_]\w*)")
+
+
 def paths_in(text, cwd=None):
     """Every path-like token of a command or a script, expanded, following `cd`.
     Quotes and backslashes are dropped so they can't split a path."""
     flat = re.sub(r"[\"'\\]", "", text)
     # simple variables: A=~/.claude/inbox; cat $A/imap.json reads like the real path
-    for name, val in re.findall(r"(?:^|[\s;&|(])([A-Za-z_]\w*)=([^\s;&|)]+)", flat):
-        flat = re.sub(r"\$\{?" + name + r"\b\}?", lambda _m, v=val: v, flat)
+    used = set(NAME_USED.findall(flat))
+    for name, val in re.findall(r"(?:^|[\s;&|(])([A-Za-z_]\w*)=([^\s;&|)]+)", flat) if used else ():
+        if name in used:
+            flat = re.sub(r"\$\{?" + name + r"\b\}?", lambda _m, v=val: v, flat)
+            used.update(NAME_USED.findall(val))
     # braces first ({a,b} expands before the comma can split it), then commas
     tokens = [part for t in re.split(r"[\s;|&<>()`=+]+", flat) if t
               for v in _braces(t) for part in v.split(",") if part]
@@ -247,7 +303,7 @@ def paths_in(text, cwd=None):
         p = expand(tok, cur)
         if prev in ("cd", "pushd") and p:
             cur = p
-        elif p and tok != os.sep:   # a lone slash is text ("a or b") far more often than a path
+        elif p and not re.fullmatch(r"/[/*]*", tok):   # text ("a or b", a code comment), not a path
             out.append(p)
         prev = tok
     return out, flat
@@ -322,29 +378,150 @@ def cd_after(header, cwd, known):
     if not m or re.search(r"\||&(\s|$)", flat):
         return cwd, False
     to = m.group(1) or USER_HOME
-    if to == "-" or UNREADABLE.search(to) or re.search(r"[*?\[]", to):
+    if to == "-" or unreadable(to) or re.search(r"[*?\[]", to):
         return cwd, False
     return expand(to, cwd), known or to[0] in "/~$"
+
+
+def fill_in(cmd):
+    """A variable the command opens with (D=/tmp/x) and never touches again becomes its
+    value. Anything less certain stays a variable."""
+    values, pos = {}, 0
+    if OTHER_CODE.search(cmd):
+        return cmd
+    m = OPENING.match(cmd)
+    while m:
+        if m.group(1):
+            values[m.group(1)] = m.group(2).strip("\"'")
+        elif cmd.startswith("&&", m.end()):
+            break   # what follows a cd && runs only if the cd worked
+        pos = m.end() + (2 if cmd.startswith("&&", m.end()) else 0)
+        m = OPENING.match(cmd, pos)
+    seen = {}
+    for m in re.finditer(r"(\$\{?)?\b([A-Za-z_]\w*)", cmd):
+        if not m.group(1):
+            seen[m.group(2)] = seen.get(m.group(2), 0) + 1
+    values = {k: v for k, v in values.items() if seen.get(k) == 1 and not SHELL_NAME.fullmatch(k)}
+
+    def one(m):
+        t = m.group()
+        if t[0] == "'" or t[0] == '"' and "'" in t and re.search(r"\$\(|`", t):
+            return t
+        if t[0] == '"':
+            return re.sub(r"(?<!\\)\$(?:(\w+)|\{(\w+)\})", lambda v: values.get(v.group(1) or v.group(2), v.group()), t)
+        return values.get(t.strip("${}"), t)
+    return IN_QUOTES.sub(one, cmd) if values else cmd
+
+
+def option_after(text, word, option, ends):
+    """word, then option, in one command. One look per command: a long text stays quick."""
+    for part in re.split("[" + ends + "]", text):
+        m = word.search(part)
+        if m and option.search(part, m.end()):
+            return True
+    return False
+
+
+def copies_all(text):
+    """The text copies, or reads everything under a folder."""
+    return bool(COPY_WORD.search(text)) or any(option_after(text, *o) for o in COPY_OPTION[:4])
+
+
+def unreadable(text):
+    return bool(UNREADABLE.search(text)) or option_after(text, *COPY_OPTION[4])
+
+
+def plain(cmd):
+    """The command with what isn't a place taken out: search patterns become a word, and
+    a variable with a certain value becomes that value."""
+    cmd = cmd.replace("\\\n", " ")
+    if len(cmd) > MAX_TEXT:
+        return cmd
+    cmd = SEARCH_PATTERN.sub(r"\1PATTERN", fill_in(cmd))
+    for _ in range(MAX_STEPS):
+        cmd, n = FIND_PATTERN.subn(r"\1PATTERN", cmd)
+        if not n:
+            break
+    return cmd
+
+
+def subshells(text):
+    """[the text around its $(...), then each $(...) on its own]. What a $(...) hands
+    over stays unreadable (${_}) to the command around it. Any other bracket (in quotes,
+    a function, a sum), a quote cut in half, or a copy inside: the text stays whole."""
+    if not text.count("$(") == text.count("(") == text.count(")") or re.search(r"\\[()\"']|\bcase\b", text):
+        return [text]
+    out, rest = [], text
+    m = SUBSHELL.search(rest)
+    while m and len(out) < MAX_STEPS:
+        out.append(m.group(1))
+        rest = rest[:m.start()] + "${_}" + rest[m.end():]
+        m = SUBSHELL.search(rest)
+    pieces = [rest] + out
+    if any(p.count(q) % 2 for p in pieces for q in "\"'") or "$(" in rest or any(
+            copies_all(paths_in(p)[1]) and not PLAIN_SEARCH.match(p) for p in out):
+        return [text]
+    return pieces
+
+
+def searches_here(text):
+    """A search through subfolders that names no folder: it reads the one it runs in."""
+    for m in SEARCHER.finditer(text):
+        grep, deep, given, names, skip, pos = m.group(1), m.group(1) == "rgrep", 0, 0, False, m.end()
+        takes = "efmABCdD" if grep else "efmABCgtTjMEr"
+        for _ in range(MAX_STEPS):
+            w = WORD.match(text, pos)
+            if not w or names + given > 1 or w.group(2)[0] == "#":
+                break
+            pos, word = w.end(), w.group(2).strip("\"'")
+            if w.group(1):
+                continue
+            if skip:
+                skip, deep = False, deep or word == "recurse"
+            elif word.startswith("--") and word != "--":
+                deep = deep or bool(re.match(r"--(dereference-)?recursive|--directories|--hidden|--unrestr", word))
+                skip = "=" not in word and not LONE_OPTION.match(word)   # may take the next word
+                given = given or int(bool(re.match(r"--(regexp|file)=", word)))
+            elif word.startswith("-") and word not in ("-", "--"):
+                flags = re.match(r"-([^%s]*)([%s]?)(.*)" % (takes, takes), word, re.S)
+                deep = deep or bool(re.search("[rR]" if grep else r"u|\.", flags.group(1))) or "recurse" in word
+                given = given or int(flags.group(2) in ("e", "f"))
+                skip = bool(flags.group(2)) and not flags.group(3)
+            elif word != "--":
+                names += 1
+        if deep and names + given < 2:
+            return True
+    return bool(re.search(r"\bfind[ \t]+-[^|;&\n]*-exec", text))
 
 
 def copies_home(cmd, cwd=None):
     """One part of the command both copies and names the inbox folder or one above it.
     A copy whose source can't be read counts when any part names it, and so does any
     copy next to a link made to it."""
-    cmd = SEARCH_PATTERN.sub(r"\1PATTERN", cmd.replace("\\\n", " "))
-    named = any(home_or_above(p) for p in paths_in(cmd, cwd)[0])
+    cmd = plain(cmd)
+    went = [expand(d, cwd) for d in re.findall(   # a cd inside $(...)
+        r"[`(]\s*(?:cd|pushd)\s+[\"']?((?:\$HOME\b)?[^\s;|&<>()\"'$]*)", cmd) if d]
+    named = any(p and home_or_above(p) for p in paths_in(cmd, cwd)[0] + went)
     unread, copied, linked, known = False, False, False, True
+    split = (lambda text: [text]) if len(cmd) > MAX_TEXT or HIDDEN_PROGRAM.search(cmd) else subshells
     for header, body in shell_parts(cmd):
-        text = header + "\n" + body
-        found, flat = paths_in(text, cwd)
-        here = any(home_or_above(p) for p in found)
-        copies = COPY_ALL.search(flat)
-        if here and copies:
-            return True
-        named = named or here
-        copied = copied or bool(copies)
-        linked = linked or bool(here and re.search(r"\bln\b", flat))
-        unread = unread or bool(copies and (not known or UNREADABLE.search(text)))
+        moves = re.search(r"\b(cd|pushd|popd)\b", header + body)
+        for depth, text in enumerate(split(header + "\n" + body)):
+            found, flat = paths_in(text, cwd)
+            here = any(home_or_above(p) for p in found)
+            copies = copies_all(flat)
+            if searches_here(text):   # in the current folder, or one this text moves to
+                moved = [expand(d, cwd) for d in re.findall(r"\b(?:cd|pushd)\s+[\"']?([^\s;|&<>()\"']+)", text)]
+                if re.search(r"\bcd[ \t]*(?=$|[;|&)\n])", text):
+                    moved.append(USER_HOME)
+                here = here or any(p and home_or_above(p) for p in [cwd] + moved)
+                copies, unread = True, unread or not known
+            if here and copies:
+                return True
+            named = named or here
+            copied = copied or bool(copies)
+            linked = linked or bool(here and re.search(r"\bln\b", flat))
+            unread = unread or bool(copies and (not known or depth and moves or unreadable(text)))
         before = cwd
         cwd, known = cd_after(header, cwd, known)
         named = named or bool(cwd and cwd != before and home_or_above(cwd))
@@ -356,10 +533,10 @@ def secret_text(text, cwd=None, words=True, shell=False):
     the inbox folder and a secret-sounding word (a path built from pieces).
     shell: a Bash command, where an unrelated copy and path are told apart."""
     found, flat = paths_in(text, cwd)
-    if any(secret_path(p) for p in found):
+    if any(secret_path(p) for p in found + (paths_in(plain(text), cwd)[0] if shell else [])):
         return True
     if copies_home(text, cwd) if shell else (
-            any(home_or_above(p) for p in found) and COPY_ALL.search(flat)):
+            any(home_or_above(p) for p in found) and copies_all(flat)):
         return True
     named = HOME_WORDS.search(flat) or any(h in flat for h in HOMES)
     return bool(words and named and SECRET_WORDS.search(flat))
@@ -465,8 +642,15 @@ def approved_connector_draft(ti):
         return False
 
 
+def out_of_time(*_):
+    deny("this was too long to check in time. Split it into shorter steps.")
+
+
 def main():
     data = json.load(sys.stdin)
+    if hasattr(signal, "SIGALRM"):   # not on Windows
+        signal.signal(signal.SIGALRM, out_of_time)
+        signal.alarm(CHECK_SECONDS)
     tool = data.get("tool_name", "")
     ti = data.get("tool_input") or {}
     cwd = data.get("cwd")
@@ -482,7 +666,8 @@ def main():
         cmd = ti.get("command", "")
         if secret_text(cmd, cwd, shell=True) or TOKEN_VAR.search(cmd) or (
                 os.environ.get("INBOX_GMAIL_TOKEN") and ENV_DUMP.search(cmd)):
-            deny(secret)
+            deny(secret + " Looking for something else? Name the exact folders to search or "
+                 "copy: not the whole home folder, and not through a variable.")
         if SEND_CALL.search(cmd) or LOCAL_SEND.search(cmd):
             deny("sending email is not part of this workflow. Create a draft "
                  "with `inbox draft`; a human sends it.")
