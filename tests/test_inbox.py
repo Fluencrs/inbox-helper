@@ -789,6 +789,15 @@ class Hook(unittest.TestCase):
                     f"ls {top} | xargs find -type f -exec egrep x"):
             self.assertIn("deny", self.bash(cmd, cwd="/tmp"), cmd)
 
+    def test_a_bracket_or_separator_in_quotes_splits_nothing(self):
+        top = os.path.dirname(TMP)
+        for cmd in (f"x=$(egrep -rn -A 3 '}});' {top})", f"x=$(egrep -rn -e 'foo)' {top})", f"x=$(egrep -rn -A 3 \"a)\" {top})",
+                    f"x=$(egrep -rn -A 3 'a)' -e '$(' {top})", f"x=$(egrep -rn -A 3 a\\) {top})",
+                    f"x=$(case a in a) cp -r {top} /tmp/x;; esac)", f"D=\"/one;two\"; cp -r $D {top} /tmp/x",
+                    f"D='/one&&two'; cp -r $D {top} /tmp/x"):
+            self.assertIn("deny", self.bash(cmd, cwd="/tmp"), cmd)
+        self.assertEqual("", self.bash(f"cd {top}; n=$(egrep -rl 'foo(' notes)", cwd="/tmp"))
+
     def test_a_long_command_is_still_checked_in_time(self):
         names = "".join(f"V{i}=/tmp/a; " for i in range(60))
         for cmd in (names + "read x " * 6000, "D=/tmp/a; " + "read x " * 2500, "find a " + "-name 'x' " * 1900,

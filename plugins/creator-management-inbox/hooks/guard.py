@@ -96,8 +96,8 @@ SEARCH_PATTERN = re.compile(r"(" + _START + r"(?:e?grep|rg|ag)(?:[ \t]+(?:-[A-Za
                             + _FILTER + r"[^'\n]*'))*[ \t]+)" + _QUOTED)
 FIND_PATTERN = re.compile(r"(" + _START + r"find[ \t][^|;&\n]*?[ \t]-i?(?:name|path|regex)[ \t]+)" + _QUOTED)
 # How a command may open: D=/tmp/x, cd or set, each on its own. Nothing here is conditional.
-OPENING = re.compile(r"[ \t\n;]*(?:(?:export[ \t]+)?([A-Za-z_]\w*)=(\"[/~][^\"`$\\\n]*\"|'[/~][^'\\\n]*'|"
-                     r"[/~][^\s\"'`$\\;|&()<>]*)|cd[ \t]+[^\s\"'`$\\;|&()<>]+|set[ \t]+-\w+)[ \t]*(?=;|\n|&&|$)")
+OPENING = re.compile(r"[ \t\n;]*(?:(?:export[ \t]+)?([A-Za-z_]\w*)=(\"[/~][\w/.~ -]*\"|'[/~][\w/.~ -]*'|"
+                     r"[/~][\w/.~-]*)|cd[ \t]+[^\s\"'`$\\;|&()<>]+|set[ \t]+-\w+)[ \t]*(?=;|\n|&&|$)")
 # Names the shell itself changes
 SHELL_NAME = re.compile(r"HOME|INBOX_HOME|\w*PWD|_|REPLY|reply|S?RANDOM|SECONDS|EPOCH\w*|LINENO|BASH\w*|ZSH\w*"
                         r"|PPID|OPT\w+|FUNCNAME|DIRSTACK|dirstack|COLUMNS|LINES|path|cdpath|argv|status"
@@ -390,14 +390,18 @@ def plain(cmd):
 
 def subshells(text):
     """[the text around its $(...), then each $(...) on its own]. What a $(...) hands
-    over stays unreadable (${_}) to the command around it."""
-    out = []
-    m = SUBSHELL.search(text)
+    over stays unreadable (${_}) to the command around it. Any other bracket (in quotes,
+    a function, a sum) or a quote cut in half: the text stays whole."""
+    if not text.count("$(") == text.count("(") == text.count(")") or re.search(r"\\[()\"']|\bcase\b", text):
+        return [text]
+    out, rest = [], text
+    m = SUBSHELL.search(rest)
     while m and len(out) < MAX_STEPS:
         out.append(m.group(1))
-        text = text[:m.start()] + "${_}" + text[m.end():]
-        m = SUBSHELL.search(text)
-    return [text] + out
+        rest = rest[:m.start()] + "${_}" + rest[m.end():]
+        m = SUBSHELL.search(rest)
+    pieces = [rest] + out
+    return [text] if any(p.count(q) % 2 for p in pieces for q in "\"'") else pieces
 
 
 def copies_home(cmd, cwd=None):
