@@ -804,8 +804,24 @@ class Hook(unittest.TestCase):
                     f"R=$(which rsync); $R -a {top} out", f"sudo $(which rsync) -a {top} out",
                     f"R=$(type -p rsync); sudo \"$R\" -a {top} out", f"$(echo rsync) -a {top} out",
                     f"R=$(egrep -rho 'x' /tmp/l); $R -a {top} out", f"if $(which rsync) -a {top} out; then :; fi",
-                    f"A=1 $(which rsync) -a {top} out", f"x=$(find /tmp/l -exec cp -r {top} out \\;)"):
+                    f"A=1 $(which rsync) -a {top} out", f"sudo -u bob $(which rsync) -a {top} out",
+                    f"timeout 5 $(which rsync) -a {top} out", f"x=$(find /tmp/l -exec cp -r {top} out \\;)"):
             self.assertIn("deny", self.bash(cmd, cwd="/tmp"), cmd)
+
+    def test_a_search_that_names_no_folder_reads_the_current_one(self):
+        top = os.path.dirname(TMP)
+        searches = ("egrep -rn 'x'", "egrep -rn --include='*.md' \"$W\"", "egrep -n 'x' -r", "egrep -rne 'x'", "egrep -r -A 3 'x'",
+                    "egrep --recursive x", "egrep -d recurse x", "egrep -rn 'x' 2>/dev/null", "egrep -rl 'x' | wc -l",
+                    "egrep -r --include '*.md' x", "egrep -rn 'x' # in notes", "rg --hidden 'x'", "rg -uu 'x'")
+        for cmd in searches:
+            for shape in (f"cd {top}; {cmd}", f"cd {top}; y=$({cmd})", f"cd {top}; for f in $({cmd}); do echo $f; done",
+                          f'y="$(cd {top}; {cmd})"', f"bash -c \"cd {top}; egrep -rn x\""):
+                self.assertIn("deny", self.bash(shape, cwd="/tmp"), shape)
+            self.assertIn("deny", self.bash(cmd, cwd=top), cmd)
+            self.assertEqual("", self.bash(cmd, cwd=PLUGIN), cmd)
+        for cmd in ("egrep -rn 'x' notes", "egrep -rn -A 3 'x' notes", "egrep -rne 'x' notes", "egrep -n 'x' a.md | egrep y",
+                    "egrep -rn 'x' --include='*.md' notes 2>/dev/null", "rg 'x'", "git grep -rn x"):
+            self.assertEqual("", self.bash(f"cd {top}; {cmd}", cwd="/tmp"), cmd)
 
     def test_a_long_command_is_still_checked_in_time(self):
         names = "".join(f"V{i}=/tmp/a; " for i in range(60))
@@ -814,6 +830,13 @@ class Hook(unittest.TestCase):
             start = time.time()
             self.assertIn("deny", self.bash(f"{cmd}; cp -r {TMP} /tmp/x", cwd="/tmp"))
             self.assertLess(time.time() - start, 5, cmd[:30])
+
+    def test_a_check_that_runs_out_of_time_blocks(self):
+        with open(os.path.join(PLUGIN, "hooks", "hooks.json"), encoding="utf-8") as f:
+            limit = json.load(f)["hooks"]["PreToolUse"][0]["hooks"][0]["timeout"]
+        start = time.time()
+        self.assertIn("deny", self.bash("cd a\n" * 60000, cwd="/tmp"))
+        self.assertLess(time.time() - start, limit)
 
     def test_a_copy_of_the_home_folder_stays_blocked(self):
         copies = ("cp -r ~ /tmp/x", "cd ~\ncp -r . /tmp/x", "cd ~; cp -r . /tmp/x",

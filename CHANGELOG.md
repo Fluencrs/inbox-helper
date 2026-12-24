@@ -7,6 +7,7 @@ on receive a release when that version changes.
 ## Creator Management Inbox 1.1.6 - 2026-12-24
 
 - Fewer false alarms from the guard: searches with filters, inside `$(...)` or in a loop, variables set to a plain folder at the start of a command, `find -name` patterns and code comments are read correctly. A block now says how to rephrase.
+- The guard reads searches and very long commands more carefully.
 
 ## Creator Management Inbox 1.1.5 - 2026-12-24
 
