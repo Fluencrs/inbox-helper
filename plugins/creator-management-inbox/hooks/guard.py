@@ -112,6 +112,7 @@ IN_PLACE = re.compile(r"\b(sed|perl|ruby)\b[^|;&]*\s-\w*i|open\([^)]*,\s*(mode\s
                       r"|\.write(_text|_bytes)?\(|\bof=\S*(settings|me)\.md\b", re.I)
 COPY_TO = re.compile(r"\b(cp|mv|ln|install|rsync|ditto|scp)\b")   # change their destination
 REDIRECT = re.compile(r"(?:>>?|\btee\b(?:\s+-\w+)*)\s*([^\s;|&<>()]+)")
+BRACKET = re.compile(r"\[[!^]?\]?(?:\[:\w+:\]|[^\]])*\]")   # one [...] of a glob
 DOC_EXT = (".md", ".markdown", ".rst", ".html", ".htm", ".csv", ".json")
 
 
@@ -159,16 +160,27 @@ def _is_home(d):
     return os.path.normpath(d) in HOMES or os.path.realpath(d) in HOMES
 
 
+def glob_match(name, pattern):
+    """fnmatchcase, except that a bracket Python can't read ([z-a]) counts as any one
+    character: an error here would end the hook with no check run at all."""
+    head, end, rest = pattern.rpartition("]")
+    rest = rest.replace("[", "?")   # never closed; thousands of them outlast the hook's timeout
+    try:
+        return fnmatch.fnmatchcase(name, head + end + rest)
+    except re.error:
+        return fnmatch.fnmatchcase(name, BRACKET.sub("?", head + end) + rest)
+
+
 def secret_path(path):
     """An absolute path, maybe a glob, that names the token or the client file."""
     for p in _braces(path):
         d, b = os.path.split(p)
-        if _is_home(d) and (any(fnmatch.fnmatchcase(s, b) for s in SECRETS)
-                            or any(fnmatch.fnmatchcase(b, g) for g in SECRET_GLOBS)
+        if _is_home(d) and (any(glob_match(s, b) for s in SECRETS)
+                            or any(glob_match(b, g) for g in SECRET_GLOBS)
                             or "$" in b):   # a loop variable for a name reads every file
             return True
         if any(c in d for c in "*?[") and any(
-                fnmatch.fnmatchcase(os.path.join(h, s), p) for h in HOMES for s in SECRETS):
+                glob_match(os.path.join(h, s), p) for h in HOMES for s in SECRETS):
             return True
     return False
 
@@ -204,7 +216,7 @@ def changes_profile(text, cwd=None):
 
 def marker_path(path):
     d, b = os.path.split(path)
-    return _is_home(d) and fnmatch.fnmatchcase(".run-active", b)
+    return _is_home(d) and glob_match(".run-active", b)
 
 
 def home_or_above(path, skip_hidden=False):
@@ -528,7 +540,7 @@ def main():
             p = expand(ti.get("path") or ".", cwd)
             glob = ti.get("glob")
             if p and home_or_above(p, skip_hidden=True) and (
-                    not glob or any(fnmatch.fnmatchcase(s, g) for s in SECRETS
+                    not glob or any(glob_match(s, g) for s in SECRETS
                                     for g in _braces(glob))):
                 deny("searching the inbox folder would read the Gmail token - search "
                      "profile/ or creators/ instead.")
