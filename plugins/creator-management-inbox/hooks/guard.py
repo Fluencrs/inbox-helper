@@ -95,16 +95,22 @@ SEARCH_PATTERN = re.compile(r"(" + _START + r"(?:e?grep|rg|ag)(?:[ \t]+(?:-[A-Za
                             + _FILTER + r"(?:[^\s\"'`$;|&()<>]+|'[^'\n]*'|\"[^\"`$\n]*\")|'"
                             + _FILTER + r"[^'\n]*'))*[ \t]+)" + _QUOTED)
 FIND_PATTERN = re.compile(r"(" + _START + r"find[ \t][^|;&\n]*?[ \t]-i?(?:name|path|regex)[ \t]+)" + _QUOTED)
-# D=/tmp/x on its own: a variable whose value is in plain sight
-ASSIGN = re.compile(r"(?:^|;|&&|\n)[ \t]*(?:export[ \t]+)?([A-Za-z_]\w*)="
-                    r"(\"[^\"`$\n]*\"|'[^'\n]*'|[^\s\"'`$;|&()<>]+)[ \t]*(?=;|&&|\n|$)")
+# How a command may open: D=/tmp/x, cd or set, each on its own. Nothing here is conditional.
+OPENING = re.compile(r"[ \t\n;]*(?:(?:export[ \t]+)?([A-Za-z_]\w*)=(\"[/~][^\"`$\\\n]*\"|'[/~][^'\\\n]*'|"
+                     r"[/~][^\s\"'`$\\;|&()<>]*)|cd[ \t]+[^\s\"'`$\\;|&()<>]+|set[ \t]+-\w+)[ \t]*(?=;|\n|&&|$)")
+# Names the shell itself changes
+SHELL_NAME = re.compile(r"HOME|INBOX_HOME|\w*PWD|_|REPLY|reply|S?RANDOM|SECONDS|EPOCH\w*|LINENO|BASH\w*|ZSH\w*"
+                        r"|PPID|OPT\w+|FUNCNAME|DIRSTACK|dirstack|COLUMNS|LINES|path|cdpath|argv|status"
+                        r"|pipestatus|match|M[A-Z]+|COPROC|IFS")
+# Where a variable may mean something else: code run by another shell or program, a heredoc
+OTHER_CODE = re.compile(r"\b(?:eval|source|bash|sh|zsh|dash|ksh|env|sudo|su|ssh|osascript|python[\d.]*|perl|ruby|node"
+                        r"|awk|make|trap|alias|function)\b|<<|(?:^|[;&|\n])\s*\.\s|\(\)")
+IN_QUOTES = re.compile(r"\"(?:\\.|[^\"\\])*\"|'[^']*'|\$(?:\w+|\{\w+\})", re.S)
 SUBSHELL = re.compile(r"\$\(([^()`]*)\)")
-MAX_STEPS = 60   # a huge command must not outlast the hook's timeout; what is left stays strict
+MAX_STEPS, MAX_TEXT = 60, 20000   # a huge command must not outlast the hook's timeout: it stays strict
 # A copy whose source isn't in its own text: a variable, $(...), xargs, a file list, a
 # script's input, or a copy command kept in a variable or alias for later.
-UNREADABLE = re.compile(r"\$(?!\{?(?:HOME|INBOX_HOME)\b)(?=[\w{(@*])|`|--files-from"
-                        r"|\bxargs\b(?=[\s\S]*(?:\b(?:cp|rsync|scp|tar|zip|7z|ditto|rclone|cat)\b"
-                        r"|\b(?:e?grep|rg|ag)\b[\s\S]*\s-\w*[rR]))"
+UNREADABLE = re.compile(r"\$(?!\{?(?:HOME|INBOX_HOME)\b)(?=[\w{(@*])|`|\bxargs\b|--files-from"
                         r"|\btar\b[^|;&]*\s-?\w*T\b|\s-@|\b(environ|getenv|argv|stdin)\b"
                         r"|=[\"']?(?:[\w./]*/)?(cp|rsync|scp|tar|zip|7z|ditto|rclone)(?![\w./-])")
 SINGLE_QUOTED = re.compile(r"'[^']*'")
@@ -338,17 +344,43 @@ def cd_after(header, cwd, known):
     return expand(to, cwd), known or to[0] in "/~$"
 
 
+def fill_in(cmd):
+    """A variable the command opens with (D=/tmp/x) and never touches again becomes its
+    value. Anything less certain stays a variable."""
+    values, pos = {}, 0
+    if OTHER_CODE.search(cmd):
+        return cmd
+    m = OPENING.match(cmd)
+    while m:
+        if m.group(1):
+            values[m.group(1)] = m.group(2).strip("\"'")
+        elif cmd.startswith("&&", m.end()):
+            break   # what follows a cd && runs only if the cd worked
+        pos = m.end() + (2 if cmd.startswith("&&", m.end()) else 0)
+        m = OPENING.match(cmd, pos)
+    seen = {}
+    for m in re.finditer(r"(\$\{?)?\b([A-Za-z_]\w*)", cmd):
+        if not m.group(1):
+            seen[m.group(2)] = seen.get(m.group(2), 0) + 1
+    values = {k: v for k, v in values.items() if seen.get(k) == 1 and not SHELL_NAME.fullmatch(k)}
+
+    def one(m):
+        t = m.group()
+        if t[0] == "'" or t[0] == '"' and "'" in t and re.search(r"\$\(|`", t):
+            return t
+        if t[0] == '"':
+            return re.sub(r"(?<!\\)\$(?:(\w+)|\{(\w+)\})", lambda v: values.get(v.group(1) or v.group(2), v.group()), t)
+        return values.get(t.strip("${}"), t)
+    return IN_QUOTES.sub(one, cmd) if values else cmd
+
+
 def plain(cmd):
     """The command with what isn't a place taken out: search patterns become a word, and
-    a variable set once, to a fixed value, on its own, becomes that value."""
+    a variable with a certain value becomes that value."""
     cmd = cmd.replace("\\\n", " ")
-    if not re.search(r"\b(eval|source)\b|(?:^|[;&|\n])\s*\.\s", cmd):
-        for name, val in ASSIGN.findall(cmd)[:MAX_STEPS]:
-            other = r"\b(?:for|read|printf|mapfile|readarray|getopts|select)\b[^;\n]*\b" + name + r"\b"
-            if len(re.findall(r"\b" + name + r"\+?=", cmd)) == 1 and not re.search(other, cmd):
-                value = val.strip("\"'")
-                cmd = re.sub(r"\$(?:" + name + r"\b|\{" + name + r"\})", lambda _m, v=value: v, cmd)
-    cmd = SEARCH_PATTERN.sub(r"\1PATTERN", cmd)
+    if len(cmd) > MAX_TEXT:
+        return cmd
+    cmd = SEARCH_PATTERN.sub(r"\1PATTERN", fill_in(cmd))
     for _ in range(MAX_STEPS):
         cmd, n = FIND_PATTERN.subn(r"\1PATTERN", cmd)
         if not n:

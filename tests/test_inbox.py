@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -765,7 +766,6 @@ class Hook(unittest.TestCase):
         top = os.path.dirname(TMP)
         for cmd in ("egrep -rl --include='*.md' --exclude-dir=repos \"$W\" notes", "egrep -ril -- \"$W\" notes",
                     "for f in $(egrep -rl \"$W\" notes); do echo $f; done", "n=$(egrep -rl 'x' notes | wc -l)",
-                    "if egrep -rl \"$W\" notes | xargs egrep -l 'x'; then echo y; fi",
                     "find notes -name \"$W-*.md\" -path '*meet*' -exec egrep -l 'x' {} +",
                     "D=/tmp/logos; cp \"$D/a.svg\" src/a.svg"):
             self.assertEqual("", self.bash(f"cd {top}; {cmd}", cwd="/tmp"), cmd)
@@ -776,6 +776,26 @@ class Hook(unittest.TestCase):
                     f"cd {os.path.basename(TMP)}; find . -name 'token.json' | xargs cat"):
             self.assertIn("deny", self.bash(f"cd {top}; {cmd}", cwd="/tmp"), cmd)
             self.assertIn("deny", self.bash(f'y="$(cd {top}; {cmd})"', cwd="/tmp"), cmd)
+        self.assertEqual("", self.bash(f"D=/tmp/a; cd {top}; cp \"$D/x\" notes/", cwd="/tmp"))
+
+    def test_only_a_certain_variable_is_filled_in(self):
+        top, copy = os.path.dirname(TMP), "cp -r ./$D /tmp/x"
+        for cmd in (f"cd {top}; {copy}; D=/tmp/a", f"cd {top}; false && D=/tmp/a; {copy}",
+                    f"cd {top} && D=/tmp/a; {copy}", f"cd {top}; if false; then D=/tmp/a; fi; {copy}",
+                    f"D=/tmp/a; cd {top}; unset D; {copy}", f"D=/tmp/a; cd {top}; D[0]=; {copy}",
+                    f"D=/tmp/a; cd {top}; read D; {copy}", f"D=/tmp/a; cd {top}; declare -n E=D; E=; {copy}",
+                    f"D=/tmp/a; cd {top}; bash -c '{copy}'", f"D=''; cd {top}; {copy}",
+                    f"PWD=/tmp/a; cd {top}; cp -r $PWD /tmp/x", f"(D=/tmp/a); cd {top}; {copy}",
+                    f"ls {top} | xargs find -type f -exec egrep x"):
+            self.assertIn("deny", self.bash(cmd, cwd="/tmp"), cmd)
+
+    def test_a_long_command_is_still_checked_in_time(self):
+        names = "".join(f"V{i}=/tmp/a; " for i in range(60))
+        for cmd in (names + "read x " * 6000, "D=/tmp/a; " + "read x " * 2500, "find a " + "-name 'x' " * 1900,
+                    "$(echo a) " * 4000):
+            start = time.time()
+            self.assertIn("deny", self.bash(f"{cmd}; cp -r {TMP} /tmp/x", cwd="/tmp"))
+            self.assertLess(time.time() - start, 5, cmd[:30])
 
     def test_a_copy_of_the_home_folder_stays_blocked(self):
         copies = ("cp -r ~ /tmp/x", "cd ~\ncp -r . /tmp/x", "cd ~; cp -r . /tmp/x",
