@@ -769,15 +769,15 @@ class Hook(unittest.TestCase):
                     "for f in $(egrep -rl \"$W\" notes); do echo $f; done", "n=$(egrep -rl 'x' notes | wc -l)",
                     "find notes -name \"$W-*.md\" -path '*meet*' -exec egrep -l 'x' {} +",
                     "D=/tmp/logos; cp \"$D/a.svg\" src/a.svg"):
-            self.assertEqual("", self.bash(f"cd {top}; {cmd}", cwd="/tmp"), cmd)
+            self.assertEqual("", self.bash(f"cd {top}; {cmd}", cwd=PLUGIN), cmd)
         for cmd in ("egrep -rn --include='*.md' 'x' .", "x=$(egrep -rn 'x' .)", "x=$(cp -r . /tmp/x)",
                     "if egrep -rn 'x' .; then :; fi", "cp -r \"$W\" /tmp/x", "cp -r $(cat /tmp/list) /tmp/x",
                     f"D=/tmp/a; D={top}; cp -r $D /tmp/x", f"D=/tmp/a; for D in {top}; do cp -r $D /tmp/x; done",
                     f"D=/tmp/a; eval D={top}; cp -r $D /tmp/x", f"D=/tmp/a; read D <<< {top}; cp -r $D /tmp/x",
                     f"cd {os.path.basename(TMP)}; find . -name 'token.json' | xargs cat"):
-            self.assertIn("deny", self.bash(f"cd {top}; {cmd}", cwd="/tmp"), cmd)
-            self.assertIn("deny", self.bash(f'y="$(cd {top}; {cmd})"', cwd="/tmp"), cmd)
-        self.assertEqual("", self.bash(f"D=/tmp/a; cd {top}; cp \"$D/x\" notes/", cwd="/tmp"))
+            self.assertIn("deny", self.bash(f"cd {top}; {cmd}", cwd=PLUGIN), cmd)
+            self.assertIn("deny", self.bash(f'y="$(cd {top}; {cmd})"', cwd=PLUGIN), cmd)
+        self.assertEqual("", self.bash(f"D=/tmp/a; cd {top}; cp \"$D/x\" notes/", cwd=PLUGIN))
 
     def test_only_a_certain_variable_is_filled_in(self):
         top, copy = os.path.dirname(TMP), "cp -r ./$D /tmp/x"
@@ -788,7 +788,7 @@ class Hook(unittest.TestCase):
                     f"D=/tmp/a; cd {top}; bash -c '{copy}'", f"D=''; cd {top}; {copy}",
                     f"PWD=/tmp/a; cd {top}; cp -r $PWD /tmp/x", f"(D=/tmp/a); cd {top}; {copy}",
                     f"ls {top} | xargs find -type f -exec egrep x"):
-            self.assertIn("deny", self.bash(cmd, cwd="/tmp"), cmd)
+            self.assertIn("deny", self.bash(cmd, cwd=PLUGIN), cmd)
 
     def test_a_bracket_or_separator_in_quotes_splits_nothing(self):
         top = os.path.dirname(TMP)
