@@ -761,6 +761,22 @@ class Hook(unittest.TestCase):
                     f"cp -r \\\nrg '{TMP}' /tmp/x", f"echo {TMP} | xargs egrep -r 'x'"):
             self.assertIn("deny", self.bash(cmd, cwd="/tmp"), cmd)
 
+    def test_searches_after_cd_and_known_variables(self):
+        top = os.path.dirname(TMP)
+        for cmd in ("egrep -rl --include='*.md' --exclude-dir=repos \"$W\" notes", "egrep -ril -- \"$W\" notes",
+                    "for f in $(egrep -rl \"$W\" notes); do echo $f; done", "n=$(egrep -rl 'x' notes | wc -l)",
+                    "if egrep -rl \"$W\" notes | xargs egrep -l 'x'; then echo y; fi",
+                    "find notes -name \"$W-*.md\" -path '*meet*' -exec egrep -l 'x' {} +",
+                    "D=/tmp/logos; cp \"$D/a.svg\" src/a.svg"):
+            self.assertEqual("", self.bash(f"cd {top}; {cmd}", cwd="/tmp"), cmd)
+        for cmd in ("egrep -rn --include='*.md' 'x' .", "x=$(egrep -rn 'x' .)", "x=$(cp -r . /tmp/x)",
+                    "if egrep -rn 'x' .; then :; fi", "cp -r \"$W\" /tmp/x", "cp -r $(cat /tmp/list) /tmp/x",
+                    f"D=/tmp/a; D={top}; cp -r $D /tmp/x", f"D=/tmp/a; for D in {top}; do cp -r $D /tmp/x; done",
+                    f"D=/tmp/a; eval D={top}; cp -r $D /tmp/x", f"D=/tmp/a; read D <<< {top}; cp -r $D /tmp/x",
+                    f"cd {os.path.basename(TMP)}; find . -name 'token.json' | xargs cat"):
+            self.assertIn("deny", self.bash(f"cd {top}; {cmd}", cwd="/tmp"), cmd)
+            self.assertIn("deny", self.bash(f'y="$(cd {top}; {cmd})"', cwd="/tmp"), cmd)
+
     def test_a_copy_of_the_home_folder_stays_blocked(self):
         copies = ("cp -r ~ /tmp/x", "cd ~\ncp -r . /tmp/x", "cd ~; cp -r . /tmp/x",
                   "cd ~ && cp -r . /tmp/x", "S=~\ncp -r $S /tmp", "S=~; cp -r \"${S}\" /tmp",

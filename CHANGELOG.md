@@ -7,6 +7,7 @@ on receive a release when that version changes.
 ## Creator Management Inbox 1.1.5 - 2026-12-24
 
 - The guard is sturdier with unusual file patterns: a pattern it can't read no longer stops its other checks from running.
+- Fewer false alarms: searches with filters, inside `$(...)` or in a loop, variables whose value is in the same command, `find -name` patterns and code comments are read correctly. A block now says how to rephrase.
 
 ## Creator Management Inbox 1.1.4 - 2026-12-24
 
